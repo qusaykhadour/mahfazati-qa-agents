@@ -292,7 +292,7 @@ jobs:
     timeout-minutes: 120
     strategy:
       fail-fast: false
-      max-parallel: 2   # OpenRouter free tier (~50 requests/day, 20 RPM): at most 2 agents at once
+      max-parallel: 3   # OpenRouter account supports ~1000 requests/day: at most 3 agents at once
       matrix:
         include: ${{ fromJSON(needs.plan.outputs.android) }}
     steps:

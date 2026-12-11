@@ -9,13 +9,40 @@
     "device": {"name": "Pixel 7, Android 14, 1080x2400 portrait", "profile": "pixel_7", "android_api": 34, "font_scale": 1.0, "theme": "dark"}
   },
   {
-    "id": "ar-tablet-redmipad2",
+    "id": "ar-phone-light",
     "platform": "android",
-    "profile": "Fictional test persona: a family tablet emulating a Redmi Pad 2 (1280x800, used in landscape, no fingerprint sensor), shared by two fictional family members. Arabic, dark 'Royal Emerald' theme, 115% text size; reads every screen carefully and judges the big-screen layout.",
-    "goal": "On the tablet, verify the navigation rail (right edge in Arabic, gold active state) and the master-detail panes (list 42% / detail 58%) on Transactions, Accounts and Debts, and confirm NO fingerprint/biometric prompt ever appears - the app lock must be PIN-first on a device with no sensor. Then run brief steps 1-5 in Arabic and document tablet layout defects.",
+    "profile": "Fictional test persona: Arabic-speaking university student, 22, manages her allowance in the app's light 'Royal Ivory' theme at standard text size (100%). Reads Arabic only and expects a right-to-left layout everywhere.",
+    "goal": "Run the whole Mahfazati v3.8.0 journey in Arabic (brief steps 1-5) on the LIGHT theme: first-run language choice, 'Test Wallet' with a PIN lock and no biometric prompt, two cash accounts plus income/expense/transfer, instant Arabic search with hamza and tashkeel, reports and settings. Report light-theme contrast (ivory background, white cards with visible borders, no invisible buttons), RTL order and truncation defects.",
     "locale": "ar",
     "geo": [33.5138, 36.2765],
-    "device": {"name": "Redmi Pad 2 emulation, Android 15, 1280x800 landscape (mdpi, 1280dp wide)", "profile": "10.1inWXGA", "android_api": 35, "font_scale": 1.15, "theme": "dark"}
+    "device": {"name": "Pixel 7, Android 14, 1080x2400 portrait", "profile": "pixel_7", "android_api": 34, "font_scale": 1.0, "theme": "light"}
+  },
+  {
+    "id": "ar-tablet-dark",
+    "platform": "android",
+    "profile": "Fictional test persona: a family tablet emulating a Redmi Pad 2 (1280x800, used in landscape, no fingerprint sensor), shared by two fictional family members, in the dark 'Royal Emerald' theme at 115% text size. Reads every screen carefully and judges the big-screen layout in Arabic.",
+    "goal": "On the tablet, verify the navigation rail (right edge in Arabic, gold active state) and the master-detail panes (list 42% / detail 58%) on Transactions, Accounts and Debts, and confirm NO fingerprint/biometric prompt ever appears - the app lock must be PIN-first on a device with no sensor. Then run brief steps 1-5 in Arabic and document tablet layout defects (truncation at 115%, RTL reversal, margins).",
+    "locale": "ar",
+    "geo": [33.5138, 36.2765],
+    "device": {"name": "Pixel Tablet profile, Redmi Pad 2 emulation, Android 15, 1280x800 landscape", "profile": "pixel_tablet", "android_api": 35, "font_scale": 1.15, "theme": "dark"}
+  },
+  {
+    "id": "ar-tablet-light",
+    "platform": "android",
+    "profile": "Fictional test persona: the same family tablet (Redmi Pad 2 emulation, 1280x800 landscape, no fingerprint sensor) used by a fictional grandfather in the light 'Royal Ivory' theme at 115% text size. Reads Arabic only and needs large, high-contrast screens.",
+    "goal": "On the tablet in the LIGHT theme, verify the navigation rail (right edge in Arabic) and master-detail panes, confirm NO biometric prompt appears, then run brief steps 1-5 in Arabic. Focus on light-theme readability on a big screen: ivory background, white cards with visible borders, contrast at 115% text, RTL order and truncation.",
+    "locale": "ar",
+    "geo": [33.5138, 36.2765],
+    "device": {"name": "Pixel Tablet profile, Redmi Pad 2 emulation, Android 15, 1280x800 landscape", "profile": "pixel_tablet", "android_api": 35, "font_scale": 1.15, "theme": "light"}
+  },
+  {
+    "id": "en-phone-dark",
+    "platform": "android",
+    "profile": "Fictional test persona: English-speaking project manager, 31, reviews weekly spending in the app's dark 'Royal Emerald' theme at standard text size (100%) and expects a left-to-right layout everywhere.",
+    "goal": "Run the whole Mahfazati v3.8.0 journey in English (brief steps 1-5) on the DARK theme: first-run language choice, 'Test Wallet' with a PIN lock and no biometric prompt, two cash accounts plus income/expense/transfer, search checks (English notes, plus Arabic probes pasted into the field must not crash it), reports and settings. Report dark-theme contrast, LTR layout and truncation defects.",
+    "locale": "en",
+    "geo": [40.7128, -74.006],
+    "device": {"name": "Pixel 7, Android 14, 1080x2400 portrait", "profile": "pixel_7", "android_api": 34, "font_scale": 1.0, "theme": "dark"}
   },
   {
     "id": "en-phone-light",
@@ -25,5 +52,23 @@
     "locale": "en",
     "geo": [40.7128, -74.006],
     "device": {"name": "Pixel 7, Android 14, 1080x2400 portrait", "profile": "pixel_7", "android_api": 34, "font_scale": 1.2, "theme": "light"}
+  },
+  {
+    "id": "en-tablet-dark",
+    "platform": "android",
+    "profile": "Fictional test persona: an English-speaking analyst using the family tablet (Redmi Pad 2 emulation, 1280x800 landscape, no fingerprint sensor) in the dark 'Royal Emerald' theme at 115% text size, and judging the big-screen layout.",
+    "goal": "On the tablet, verify the navigation rail (LEFT edge in English) and the master-detail panes (list 42% / detail 58%) on Transactions, Accounts and Debts, and confirm NO fingerprint/biometric prompt ever appears. Then run brief steps 1-5 in English and document tablet layout defects (truncation at 115%, LTR order, margins).",
+    "locale": "en",
+    "geo": [40.7128, -74.006],
+    "device": {"name": "Pixel Tablet profile, Redmi Pad 2 emulation, Android 15, 1280x800 landscape", "profile": "pixel_tablet", "android_api": 35, "font_scale": 1.15, "theme": "dark"}
+  },
+  {
+    "id": "en-tablet-light",
+    "platform": "android",
+    "profile": "Fictional test persona: an English-speaking student using the family tablet (Redmi Pad 2 emulation, 1280x800 landscape, no fingerprint sensor) in the light 'Royal Ivory' theme at 115% text size.",
+    "goal": "On the tablet in the LIGHT theme, verify the navigation rail (left edge in English) and master-detail panes, confirm NO biometric prompt appears, then run brief steps 1-5 in English. Focus on light-theme readability on a big screen: ivory background, white cards with visible borders, contrast at 115% text, LTR order and truncation.",
+    "locale": "en",
+    "geo": [40.7128, -74.006],
+    "device": {"name": "Pixel Tablet profile, Redmi Pad 2 emulation, Android 15, 1280x800 landscape", "profile": "pixel_tablet", "android_api": 35, "font_scale": 1.15, "theme": "light"}
   }
 ]
