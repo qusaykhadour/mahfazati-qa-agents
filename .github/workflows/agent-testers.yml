@@ -1,3 +1,6 @@
+# ANDROID-ONLY RUN: iOS (macOS) and web jobs are disabled below to save
+# OpenRouter free-tier quota and runner minutes. The APK is downloaded from the
+# public release v3.8.0 of qusaykhadour/mahfazati instead of being built.
 # One click: build the app for Android and iOS, then give one emulator or
 # simulator to each persona, each driven by a headless Claude Code agent.
 # Everything readable (build logs, screenshots, reports) is encrypted with
@@ -10,10 +13,12 @@ on:
     inputs:
       android_personas:
         description: Android personas from personas.json (comma-separated, all = every Android persona, none = skip Android)
-        default: "anna,malik"
+        # This repo's personas.json defines: ar-phone-dark, ar-tablet-redmipad2, en-phone-light
+        default: "all"
       ios_personas:
         description: iOS personas from personas.json (comma-separated, all = every iOS persona, none = skip iOS)
-        default: "clara,jonas"
+        # DISABLED: Android-only run (iOS paused to save OpenRouter quota & minutes)
+        default: "none"
       web_personas:
         description: Web personas from personas.json, a phone's browser on web_url (comma-separated, all = every web persona, none = skip the web)
         default: "none"
@@ -58,7 +63,9 @@ on:
         default: ""
       model:
         description: "Model: sonnet, opus, haiku (cheapest) or a full Claude id. With llm_base_url, the provider's model name"
-        default: sonnet
+        # Android-only run: default to the OpenRouter free-tier vision model.
+        # Fallback (vision-capable only): google/gemma-4-26b-a4b-it:free
+        default: nvidia/nemotron-3.5-super-vl:free
       llm_base_url:
         description: "Optional: any Anthropic-compatible API instead of Claude (OpenRouter, DeepSeek, Kimi, GLM...), key in the LLM_API_KEY secret. Quality depends on how well the model reads screenshots and reasons: docs/cheaper-models.md"
         default: ""
@@ -94,6 +101,16 @@ permissions:
   actions: read
   issues: read   # bug_report: read the issue to reproduce
 
+# OpenRouter free tier: the Claude Code agents talk to an Anthropic-compatible
+# API at OpenRouter instead of Anthropic. Free tier: ~50 requests/day, 20 RPM.
+# The key lives ONLY in the OPENROUTER_API_KEY secret; never hardcode it here.
+env:
+  ANTHROPIC_BASE_URL: https://openrouter.ai/api
+  ANTHROPIC_AUTH_TOKEN: ${{ secrets.OPENROUTER_API_KEY }}
+  ANTHROPIC_MODEL: nvidia/nemotron-3.5-super-vl:free
+  # Fallback model (vision-capable only), documented, not active:
+  # ANTHROPIC_MODEL_FALLBACK: google/gemma-4-26b-a4b-it:free
+
 jobs:
   plan:
     runs-on: ubuntu-latest
@@ -120,10 +137,12 @@ jobs:
           W: ${{ inputs.web_personas }}
           U: ${{ inputs.web_url }}
         run: |
+          # DISABLED: Android-only run (iOS/web paused to save OpenRouter quota & minutes).
+          # Only the Android matrix is produced; ios and web are pinned to [] so the
+          # build-ios / ios / web job gates below never fire.
           { PERSONAS="$A" PLATFORM=android python3 scripts/matrix.py
-            PERSONAS="$I" PLATFORM=ios python3 scripts/matrix.py
-            PERSONAS="$W" PLATFORM=web python3 scripts/matrix.py; } >> "$GITHUB_OUTPUT"
-          case "$(printf '%s' "$W" | tr -d ' ,')" in ""|none) ;; *) case "$U" in https://*|http://*) ;; *) echo "::error::web_personas needs web_url (https://...)"; exit 1 ;; esac ;; esac
+            echo 'ios=[]'
+            echo 'web=[]'; } >> "$GITHUB_OUTPUT"
 
   build-android:
     needs: plan
@@ -155,7 +174,31 @@ jobs:
           path: ~/.npm
           key: npm-android-${{ hashFiles('**/package-lock.json') }}
           restore-keys: npm-android-
+      # APK sourcing: download the app package from the public release v3.8.0 of
+      # qusaykhadour/mahfazati (asset app-release-test-apk*.apk) instead of building
+      # from source. Pattern-based and tolerant: gh CLI first, GitHub Releases API +
+      # curl as fallback. Setting the android_build input restores the template's
+      # build/prebuilt path (keep-apk.yml documents it).
+      - name: Download APK (release v3.8.0 of qusaykhadour/mahfazati)
+        if: inputs.android_build == ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release download v3.8.0 --repo qusaykhadour/mahfazati --pattern "*.apk" --clobber || true
+          APK=$(find . -maxdepth 1 -name '*.apk' | head -1)
+          if [ -z "$APK" ]; then
+            URL=$(curl -fsSL -H "Accept: application/vnd.github+json" -H "Authorization: Bearer $GH_TOKEN" \
+              https://api.github.com/repos/qusaykhadour/mahfazati/releases/tags/v3.8.0 \
+              | jq -r '[.assets[] | select(.name | endswith(".apk")) | .browser_download_url][0] // empty')
+            [ -n "$URL" ] || { echo "::error::No .apk asset in release v3.8.0 of qusaykhadour/mahfazati"; exit 1; }
+            curl -fsSL -o downloaded.apk "$URL"
+            APK=downloaded.apk
+          fi
+          mv "$APK" app.apk
+          echo "Downloaded APK: $(sha256sum app.apk)"
       - name: Build APK (any framework, log kept private)
+        if: inputs.android_build != ''
         env:
           APP_DIR: ${{ inputs.source_repo != '' && format('src/{0}', inputs.app_dir) || inputs.app_dir }}
           BUILD_COMMAND: ${{ inputs.android_build }}
@@ -192,7 +235,7 @@ jobs:
 
   build-ios:
     needs: plan
-    if: needs.plan.outputs.ios != '[]'
+    if: false   # DISABLED: Android-only run (iOS paused to save OpenRouter quota & minutes)
     runs-on: macos-15
     timeout-minutes: 90
     steps:
@@ -249,7 +292,7 @@ jobs:
     timeout-minutes: 120
     strategy:
       fail-fast: false
-      max-parallel: 10   # model usage: see "Costs and limits" in the README
+      max-parallel: 2   # OpenRouter free tier (~50 requests/day, 20 RPM): at most 2 agents at once
       matrix:
         include: ${{ fromJSON(needs.plan.outputs.android) }}
     steps:
@@ -361,7 +404,9 @@ jobs:
           ram-size: 4096M
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -dns-server 127.0.0.1
-          script: bash scripts/android/run_agent.sh
+          # sleep 15 before the agent invocation: staggers model requests across
+          # parallel matrix legs (OpenRouter free tier is only 20 requests/minute).
+          script: sleep 15 && bash scripts/android/run_agent.sh
 
       # Counts, durations, hashes and step ids only: no text of the app, no typed text
       - name: Replays, public (replay_traces)
@@ -382,6 +427,7 @@ jobs:
 
   ios:
     needs: [plan, build-ios]
+    if: false   # DISABLED: Android-only run (iOS paused to save OpenRouter quota & minutes)
     runs-on: macos-15
     timeout-minutes: 120
     strategy:
@@ -487,7 +533,7 @@ jobs:
 
   web:
     needs: plan
-    if: needs.plan.outputs.web != '[]'
+    if: false   # DISABLED: Android-only run (web paused to save OpenRouter quota & minutes)
     # Playwright 1.58.0 has no dependency list yet for Ubuntu 26.04, which
     # ubuntu-latest now resolves to, so `playwright install --with-deps` fails
     # before the browser even starts (#46). Pin to 24.04 until Playwright adds support.

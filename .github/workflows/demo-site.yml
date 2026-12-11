@@ -13,6 +13,7 @@ permissions:
 concurrency: { group: pages, cancel-in-progress: true }
 jobs:
   build:
+    if: false   # DISABLED: Android-only run (dashboard demo deployment paused to save minutes)
     runs-on: ubuntu-latest
     outputs:
       pages: ${{ steps.pages.outputs.on }}
@@ -36,7 +37,7 @@ jobs:
   # A job of its own, as in GitHub's starter workflow: the artifact is listed once the build job ends.
   deploy:
     needs: build
-    if: needs.build.outputs.pages == 'true'
+    if: false   # DISABLED: Android-only run (dashboard demo deployment paused to save minutes)
     runs-on: ubuntu-latest
     environment: { name: github-pages, url: "${{ steps.deploy.outputs.page_url }}" }
     steps:

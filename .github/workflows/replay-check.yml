@@ -13,6 +13,7 @@ permissions:
 
 jobs:
   android:
+    if: false   # DISABLED: Android-only run (experimental replay check paused to save minutes)
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
