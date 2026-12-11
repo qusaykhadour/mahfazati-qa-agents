@@ -26,14 +26,22 @@ fi
 echo "--- config.ini hw.lcd entries BEFORE patch ---"
 grep -E '^hw\.lcd\.' "$CFG" || echo "(none)"
 
-# Remove any existing LCD entries first, then write the explicit dimensions.
-sed -i '/^hw\.lcd\./d' "$CFG"
+# Remove any existing LCD/orientation entries first, then write the explicit
+# dimensions (idempotent: a second run never appends duplicates).
+sed -i '/^hw\.lcd\./d;/^hw\.initialOrientation=/d' "$CFG"
 {
   echo "hw.lcd.width=1280"
   echo "hw.lcd.height=800"
   echo "hw.lcd.density=240"
+  echo "hw.initialOrientation=landscape"
 } >> "$CFG"
 
 echo "--- config.ini hw.lcd entries AFTER patch ---"
-grep -E '^hw\.lcd\.' "$CFG"
-echo "Tablet dimensions patched: 1280x800 @ 240dpi (no pixel_6 fallback)."
+grep -E '^hw\.lcd\.|^hw\.initialOrientation' "$CFG"
+echo "Tablet dimensions patched: 1280x800 @ 240dpi landscape (no pixel_6 fallback)."
+# The config alone does not guarantee a landscape runtime: after boot,
+# scripts/android/run_agent.sh locks the rotation with
+#   adb shell settings put system accelerometer_rotation 0
+#   adb shell settings put system user_rotation 1
+# so the Navigation Rail and Master-Detail layout are audited at 1280x800
+# landscape (Redmi Pad 2 emulation).

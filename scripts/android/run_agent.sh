@@ -6,6 +6,18 @@
 set -uo pipefail
 adb wait-for-device
 mkdir -p "results/$PERSONA"
+# 0. Tablets (pixel_tablet, Redmi Pad 2 emulation) must really run in landscape
+# 1280x800: a portrait boot breaks the navigation rail and master-detail audit.
+# Lock the rotation (accelerometer off, user_rotation 1 = 90 degrees) right after
+# boot, before the app is installed or launched.
+case "${DEVICE:-}" in
+  *[Tt]ablet*)
+    adb shell settings put system accelerometer_rotation 0
+    adb shell settings put system user_rotation 1
+    sleep 3
+    echo "Tablet rotation locked to landscape (accelerometer_rotation=0, user_rotation=1), screen: $(adb shell wm size | tr -d '\r')"
+    ;;
+esac
 # 1. Blocked hosts must not resolve to a real IP from inside the emulator
 for h in $BLOCK_HOSTS; do
   ip=$(adb shell ping -c 1 -W 2 "$h" 2>&1 | head -1 | grep -oE '\(([0-9]{1,3}\.){3}[0-9]{1,3}\)' | tr -d '()')
@@ -166,10 +178,25 @@ case "${MAP:-none}" in
     ECR_ACTION_LOG="$PWD/results/$PERSONA/actions.tsv"
     export ECR_ACTION_LOG
     : > "$ECR_ACTION_LOG"
-    PATH="$PWD/scripts/android/shim:$PATH" claude -p "Read $BRIEF and personas.json, then do the mission until the final report. PERSONA=$PERSONA PLATFORM=android APP_ID=$APP_ID. $SETTINGS Report anything that does not fit this screen (cut text, off-screen buttons, broken layout)." \
-      --model "${MODEL:-sonnet}" --max-turns 400 --output-format json --tools "$AGENT_TOOLS" --allowedTools "$ALLOWED" \
-      > results/agent-output.json 2> results/agent-errors.txt
-    CODE=$?
+    # Smart retry: the provider answers 503 overloaded_error when too many agents
+    # run at once (max-parallel: 2 in the workflow). Only retried when the error
+    # is a 503/overload AND the agent did no work yet (no action recorded):
+    # a retry never replays taps on the app.
+    TRIES=$(( ${AGENT_RETRIES:-0} + 1 )); ATTEMPT=1; WAIT=30
+    while :; do
+      PATH="$PWD/scripts/android/shim:$PATH" claude -p "Read $BRIEF and personas.json, then do the mission until the final report. PERSONA=$PERSONA PLATFORM=android APP_ID=$APP_ID. $SETTINGS Report anything that does not fit this screen (cut text, off-screen buttons, broken layout)." \
+        --model "${MODEL:-sonnet}" --max-turns 400 --output-format json --tools "$AGENT_TOOLS" --allowedTools "$ALLOWED" \
+        > results/agent-output.json 2> results/agent-errors.txt
+      CODE=$?
+      if [ "$CODE" -eq 0 ] || [ "$ATTEMPT" -ge "$TRIES" ]; then break; fi
+      if ! grep -qiE '503|overloaded_error|overloaded' results/agent-errors.txt results/agent-output.json 2>/dev/null; then break; fi
+      if [ -s ECR_ACTION_LOG ]; then
+        echo "503 overloaded_error after actions were taken: not retried (a retry would replay taps)"
+        break
+      fi
+      echo "503 overloaded_error (attempt $ATTEMPT/$TRIES): retrying in ${WAIT}s"
+      sleep "$WAIT"; WAIT=$(( WAIT * 2 )); ATTEMPT=$(( ATTEMPT + 1 ))
+    done
     python3 scripts/agent_status.py results/agent-output.json results/agent-errors.txt "$PERSONA" || true
     python3 scripts/ecr_trace.py "results/$PERSONA" --persona "$PERSONA" --app-id "$APP_ID" --agent-output results/agent-output.json || true   # never fails the run
     # When traces are kept for this persona and app (traces/<app>/<persona>/): did the agent reach their last screen?

@@ -29,6 +29,11 @@ in order.
   light = "Royal Ivory" (ivory #F2F5F3 background, white cards with visible
   borders, emerald primary). The runner already set the system theme from your
   persona (THEME=dark|light); the app also has its own toggle in Settings.
+- Balance card `RoyalBalanceCard` follows the theme: dark mode keeps the deep
+  emerald `#0B1914` with a gold border `#D4AF37`; light mode uses its own
+  ivory-gold gradient `#EBF3EF -> #E3ECE6 -> #F7F1E1` with a gold border
+  `#C9A449` and dark emerald text `#0B1914` (WCAG AAA contrast). A LIGHT balance
+  card in light mode is the intended design - never report it as a visual defect.
 - Arabic UI is RTL by the app's own language choice, not by the device locale:
   rows are right-aligned and the navigation rail sits on the RIGHT edge in Arabic
   and the LEFT edge in English. v3.7.2 fixed a "double direction reflection" bug
@@ -99,10 +104,12 @@ These values are throwaway, emulator-only test data.
 - Background the app: `adb shell input keyevent KEYCODE_HOME`
 - Force-stop: `adb shell am force-stop <APP_ID>` - Relaunch:
   `adb shell monkey -p <APP_ID> -c android.intent.category.LAUNCHER 1`
-- Tablet only - if the emulator booted in portrait, rotate to landscape:
+- Tablet only - right after the emulator boots, force REAL landscape before any
+  screenshot (a portrait boot invalidates the whole layout audit):
   `adb shell settings put system accelerometer_rotation 0` then
   `adb shell settings put system user_rotation 1`; verify on the next screenshot
-  that the screen is 1280x800 landscape.
+  that the screen is 1280x800 landscape (Redmi Pad 2 emulation) and that the
+  Navigation Rail and the Master-Detail panes are laid out horizontally.
 
 ## Rules
 
@@ -124,7 +131,9 @@ These values are throwaway, emulator-only test data.
 1. The app is open on its first launch. Verify the LanguageFirstRunModal appears
    (screenshot). Select YOUR persona's language (ar or en, from your persona's
    locale in personas.json). If the modal does not appear at all, that is a
-   finding: screenshot what you see and continue.
+   finding: screenshot what you see and continue. At 115%-120% font scale
+   (tablet and large-text personas) its title, options and buttons must be fully
+   readable: no clipped or ellipsized text.
 2. Complete the onboarding welcome screens. Enter the user name `QA User` and
    the space (wallet) name `Test Wallet` (both ASCII: type.py is fine). Skip the
    optional folder choice if offered.
@@ -162,7 +171,9 @@ These values are throwaway, emulator-only test data.
    paste it via the clipboard route), note `قهوة أحمد` (Arabic personas) or
    `Ahmad coffee` (English personas).
 3. Verify the net balance is now `+475000` (500000 - 25000) and screenshot Home
-   and the transactions log.
+   and the transactions log. A positive net must print an explicit `+` sign
+   (`+SYP 475000` / `+475000`): a positive amount shown without `+`, or a `-`
+   on a positive net, is a finding.
 
 ## Step 5 - Budget & debt
 
@@ -239,12 +250,16 @@ These values are throwaway, emulator-only test data.
    the runner already set the system night mode). Toggle to the other theme and
    verify every screen you visit (Home, Transactions, Reports, Settings) renders
    fully in the new theme, then toggle back.
-   - Light audit (Royal Ivory): the balance card must STAY dark emerald with
-     white text; white cards must have visible borders; labels on gold buttons
-     must be dark `#0B1914` (never white-on-gold); small gold accents must use
-     `#856419`; no invisible buttons.
-   - Dark audit (Royal Emerald): deep emerald background (`#0B1914`), readable
-     gold/white text, no low-contrast labels.
+   - Light audit (Royal Ivory): the balance card `RoyalBalanceCard` must show
+     its light treatment - the ivory-gold gradient `#EBF3EF -> #E3ECE6 ->
+     #F7F1E1`, the gold border `#C9A449` and dark emerald text `#0B1914`
+     (WCAG AAA). A light balance card in light mode is CORRECT: do NOT report it
+     as a visual defect. White cards must have visible borders; labels on gold
+     buttons must be dark `#0B1914` (never white-on-gold); small gold accents
+     must use `#856419`; no invisible buttons.
+   - Dark audit (Royal Emerald): the balance card `RoyalBalanceCard` stays on
+     the deep emerald background (`#0B1914`) with the gold border `#D4AF37`;
+     readable gold/white text, no low-contrast labels.
 
 ## Step 9 - Your persona's specialized probes
 

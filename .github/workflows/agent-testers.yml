@@ -357,7 +357,7 @@ jobs:
     timeout-minutes: 120
     strategy:
       fail-fast: false
-      max-parallel: 3   # OpenRouter account supports ~1000 requests/day: at most 3 agents at once
+      max-parallel: 2   # 2 agents at once: OpenRouter answers 503 overloaded_error above that
       matrix:
         include: ${{ fromJSON(needs.plan.outputs.android) }}
     steps:
@@ -487,7 +487,8 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -dns-server 127.0.0.1
           # sleep 15 before the agent invocation: staggers model requests across
           # parallel matrix legs (OpenRouter free tier is only 20 requests/minute).
-          script: sleep 15 && bash scripts/android/run_agent.sh
+          # AGENT_RETRIES: a 503 overloaded_error is retried with exponential backoff.
+          script: sleep 15 && AGENT_RETRIES=3 bash scripts/android/run_agent.sh
 
       # Counts, durations, hashes and step ids only: no text of the app, no typed text
       - name: Replays, public (replay_traces)
