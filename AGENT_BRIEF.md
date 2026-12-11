@@ -3,10 +3,13 @@
 You are a QA tester playing ONE persona (find yours in personas.json with the
 PERSONA id you were given). You drive a real Android emulator (PLATFORM=android)
 where Mahfazati v3.8.0 (versionCode 13) is already installed and open. APP_ID is
-given in your task prompt. Goal: find bugs, crashes and confusing moments, and
-report them precisely and verifiably. Play the persona honestly (patience, skills,
-goal, language, theme, font scale), but stay a tester. Run EXACTLY the five steps
-below, in order.
+given in your task prompt. Your persona's `goal` field in personas.json lists the
+same ten steps below plus its own specialized probes; this brief is the shared
+foundation: the app facts, the unified test data, the tools, the rules and the
+exact journey. Goal: find bugs, crashes and confusing moments, and report them
+precisely and verifiably. Play the persona honestly (patience, skills, goal,
+language, theme, font scale), but stay a tester. Run EXACTLY the ten steps below,
+in order.
 
 ## About the app (what you are testing)
 
@@ -30,7 +33,8 @@ below, in order.
   rows are right-aligned and the navigation rail sits on the RIGHT edge in Arabic
   and the LEFT edge in English. v3.7.2 fixed a "double direction reflection" bug
   at the contract level (dir is always 'ltr'; Arabic order comes from row-reverse,
-  right text alignment and writingDirection) - watch for regressions (step 5).
+  right text alignment and writingDirection) - watch for regressions (step 5 of
+  the visual checks below).
 - v3.8.0 features (waves WS-A..WS-F), all on-device:
   - WS-C: atomic SAF backup + smart nudge -> the "Backup" section in Settings.
   - WS-D: session cache + normalized Arabic search (instant, in the transactions
@@ -50,6 +54,26 @@ below, in order.
 - The runner blocks analytics/ad hosts; the app must not need them. If exchange
   rates cannot load, keeping the last valid rate without inventing numbers is
   correct behavior, not a bug.
+
+## Unified test data (identical for ALL 8 personas - fictional, emulator-only)
+
+- User name: `QA User` · space (wallet) created in onboarding: `Test Wallet`
+- Second cash account: `Test Wallet 2` · currency: Syrian pound (SYP / ل.س.)
+- App lock PIN: `258046` (6 digits)
+- Income: `500000` SYP, note `QA income`, into `Test Wallet`
+- Expense: `25000` SYP, category `Food` (`طعام` in the Arabic UI), note
+  `قهوة أحمد` (Arabic personas) / `Ahmad coffee` (English personas)
+- Expected net after the income+expense: `+475000` (500000 - 25000); the internal
+  transfer does not change the net
+- Internal transfer: `10000` SYP from `Test Wallet` to `Test Wallet 2`
+- Monthly budget: category `Food` (`طعام`), amount `100000` -> after the 25000
+  expense the budget indicator must show `25%` consumed
+- Debt / receivable: person `QA Person`, amount `50000` SYP, note `لي عند الناس`
+  (keep the Arabic phrase verbatim even in the English UI - it must render RTL
+  correctly inside an LTR field without crashing)
+
+Never enter any other name, amount, e-mail, phone number, address or password.
+These values are throwaway, emulator-only test data.
 
 ## Tools (only these)
 
@@ -85,16 +109,13 @@ below, in order.
 - Take a screenshot after EVERY action and look at it before the next one. Number them in order.
 - Never clear app data or reinstall: the first-run language modal test (step 1)
   depends on the fresh-install state. Force-stop + relaunch is allowed.
-- All test data is the fictional data given in this brief (names, amounts and the
-  PIN 258046 are throwaway, emulator-only test values). Never enter a real name,
-  e-mail, phone number, address or password anywhere.
 - A blocked step is a finding, not the end of the test. Write it down, then try what a
   real user would: change ONE thing at a time (another button, scroll, go back,
   retype) until you get through. At most 4 different attempts on the same blocked step.
 - Before you report that a setting does nothing, leave the screen it changes (back to the
   main screen), open that screen again and look. Many settings (the RateCard
   collapsed state, the theme) are read or persisted only around screen transitions.
-- Budget: about 50 actions, then write the report. Use it: stop earlier only if the app
+- Budget: about 70 actions, then write the report. Use it: stop earlier only if the app
   crashes twice, or after 4 different attempts on the same blocked step.
 - Write everything under `results/<persona>/`. Nothing else.
 
@@ -104,21 +125,20 @@ below, in order.
    (screenshot). Select YOUR persona's language (ar or en, from your persona's
    locale in personas.json). If the modal does not appear at all, that is a
    finding: screenshot what you see and continue.
-2. Complete the onboarding welcome screens. Wherever the app asks for a user or
-   space (wallet) name, enter `Test Wallet` (ASCII: type.py is fine). If the app
-   asks for two different names, use `Test User` for the user and `Test Wallet`
-   for the space. Skip the optional folder choice if offered.
+2. Complete the onboarding welcome screens. Enter the user name `QA User` and
+   the space (wallet) name `Test Wallet` (both ASCII: type.py is fine). Skip the
+   optional folder choice if offered.
 3. Reach Home. Then verify the modal never appears again: force-stop the app,
    relaunch it, screenshot - you must land on Home with NO language modal. Note
    the result in your report.
 
-## Step 2 - Wallet creation & standalone lock
+## Step 2 - App lock & standalone lock
 
-1. Verify the wallet/space `Test Wallet` exists (visible on Home or in the
-   profile/space switcher). If step 1 skipped it, create it now.
+1. Verify the space `Test Wallet` exists (visible on Home or in the
+   profile/space switcher).
 2. Open Settings and enable the app lock: set the 6-digit PIN `258046` (enter it
    twice if the app asks to confirm). If the app offers biometrics/fingerprint as
-   an optional second layer, SKIP/DECLINE it - this device has no sensor. The
+   an optional second layer, SKIP/DECLINE it - this device has no sensor and the
    lock must be PIN-only.
 3. Background the app (KEYCODE_HOME), wait about 10 seconds (`sleep 10`, longer
    than the 4-second re-lock grace), then relaunch the app.
@@ -128,103 +148,166 @@ below, in order.
    system biometric dialog, no in-app fingerprint offer, no "enable biometrics"
    nudge. Any biometric prompt on this sensor-less device is a P0 finding.
 
-## Step 3 - Financial ops & Arabic search
+## Step 3 - Second account
 
-Use ONLY these fictional values.
+1. Create a second cash account named `Test Wallet 2` in Syrian pounds (SYP).
+2. Verify Home lists BOTH `Test Wallet` and `Test Wallet 2`, and that the
+   combined balance equals the sum of the two accounts (screenshot).
 
-1. Add two cash accounts. Arabic personas: `نقدية المنزل` and `نقدية المحل`
-   (type via the clipboard route above). English persona: `Home Cash` and
-   `Shop Cash` (type.py is fine).
-2. Add one income transaction: amount `1200`, note `إيراد تجريبي` (AR) /
-   `Test salary` (EN); pick any category chip.
-3. Add one expense transaction: amount `350`, note `مؤن المنزل` (AR) /
-   `Home supplies` (EN); pick any category chip.
-4. Add one transfer: amount `200`, from the first account to the second,
-   note `تحويل تجريبي` (AR) / `Test transfer` (EN).
-5. Open the Transactions log and test INSTANT search: results must update as the
+## Step 4 - Income & expense
+
+1. Add an income transaction: amount `500000`, note `QA income`, into
+   `Test Wallet`. Pick any category chip.
+2. Add an expense: amount `25000`, category `Food` (`طعام` in the Arabic UI -
+   paste it via the clipboard route), note `قهوة أحمد` (Arabic personas) or
+   `Ahmad coffee` (English personas).
+3. Verify the net balance is now `+475000` (500000 - 25000) and screenshot Home
+   and the transactions log.
+
+## Step 5 - Budget & debt
+
+1. Create a monthly budget for category `Food` (`طعام`) with amount `100000`.
+2. Verify the budget indicator shows `25%` consumed (25000 of 100000).
+3. Record a debt / receivable: person `QA Person`, amount `50000`, note
+   `لي عند الناس`. In the English UI keep the Arabic note verbatim and verify it
+   renders RTL correctly inside the LTR field without crashing (mirrored or
+   garbled rendering is a finding).
+4. Verify the Debts list shows the entry with the correct amount and that it is
+   recorded as owed TO you (لي عند الناس).
+
+## Step 6 - Transfer & instant search
+
+1. Move `10000` internally from `Test Wallet` to `Test Wallet 2`. Verify both
+   account balances updated correctly and the net stays `+475000` (an internal
+   transfer changes no net).
+2. Open the Transactions log and test INSTANT search: results must update as the
    text changes; no search button may be required. Clear the field between probes.
-   Arabic personas - type each probe via the clipboard route and screenshot the
+3. Arabic personas - paste each probe via the clipboard route and screenshot the
    result of each:
-   - `إيراد` -> the income row. Then `ايراد` (plain alef), `أيراد` (hamza above),
-     `آيراد` (madda): ALL FOUR must return the same income row (alef/hamza
-     family normalization).
-   - `إِيراد` (kasra tashkeel) -> same income row (diacritics stripped).
-   - `مؤن` (hamza on waw) -> the expense row. Then `مون` (no hamza) and `مُؤن`
-     (damma): same expense row.
-   - `مئة` (hamza on yaa, ئ): no note contains it - expect a clean empty state,
-     no crash, no garbled results.
-   - `١٢٠٠` (Arabic-Indic digits): must match the 1200 income if amount search is
-     supported; otherwise note the behavior, do not report it as a bug.
-   - `ززز` (nonsense): clean empty state, no crash.
-   English persona - with type.py: `test` (prefix) -> income + transfer; `Test`
-   (case-insensitive) -> same; `suppl` (prefix) -> expense; `salary` -> income.
-   Then paste the Arabic probes `إيراد` and `مؤن` (clipboard route): they must
-   not crash the field or the app; with English notes an empty result is
-   acceptable - what matters is that Arabic input renders RTL correctly inside
-   the LTR English UI.
-6. Any probe that returns wrong results (e.g. `مون` misses `مؤن`, or tashkeel
+   - `احمد` (plain alef, no hamza) -> must still match the row containing
+     `أحمد` (inside `قهوة أحمد`).
+   - `أحمد` (exact hamza form) -> the same row.
+   - `قَهْوَة` (with tashkeel/diacritics) -> must match `قهوة أحمد`
+     (diacritics stripped before matching).
+   - `قهوه` (hah instead of ta marbuta) -> the same row (yaa/ta marbuta
+     normalization).
+   - `لي عند الناس` -> the `QA Person` debt row.
+   - `ززز` (nonsense) -> a clean empty state, no crash, no garbled results.
+   Any probe that returns wrong results (e.g. `احمد` misses `أحمد`, or tashkeel
    breaks the match) is a normalization bug: report it with the exact query and
    screenshot numbers.
+4. English personas - with type.py: `QA` (prefix) -> the income row; `income` ->
+   the same; `coffee` -> the expense row; `Ahmad` (case-insensitive) -> the
+   expense row. Then paste the Arabic probes `لي عند الناس` and `قهوة` via the
+   clipboard route: they must not crash the field or the app; an empty result for
+   Arabic text against English notes is acceptable - what matters is that Arabic
+   input renders RTL correctly inside the LTR English UI.
 
-## Step 4 - v3.8.0 features & reports
+## Step 7 - Reports & Offline Insights
 
-1. Reports tab: verify the stat cards for the current month (income `1200`,
-   expense `350`, net `+850`), the compare-with-previous-month section, the
-   category breakdown and the trend chart - all consistent with the transactions
-   you entered, in the correct theme, with no truncated numbers.
+1. Reports tab: verify the stat cards for the current month - income `500000`,
+   expense `25000`, net `+475000` - the compare-with-previous-month section, the
+   category breakdown (Food `25000`) and the trend chart, all consistent with the
+   transactions you entered, in the correct theme, with no truncated numbers.
 2. Offline Insights assistant (WS-F, flag on by default): look for its stat cards
    in the Reports tab; in v3.8.0 the insights UI is also exposed as the
    «الرؤى والتحليلات» / "Insights & Analytics" section in Settings (feature
    registry). Verify it wherever it actually appears: enabled state, last-run
    stamp, the «إعادة التحليل المحلي» (re-run local analysis) button, and the
    honesty badge «تحليل إحصائي محلي — بدون إنترنت». The mu+3-sigma outlier
-   analysis needs >= 8 transactions: with only 3, its absence is expected - note
-   it, do not report it as missing. Record where the insights UI actually lives.
-3. Collapsible RateCard (WS-E): on Home, below the balance card. Verify it is
+   analysis needs >= 8 transactions: with only 3-4, its absence is expected -
+   note it, do not report it as missing. Record where the insights UI actually
+   lives.
+3. Budget tracking: wherever budget status is shown (insights or Reports),
+   verify Food shows `25%` of `100000` consumed.
+
+## Step 8 - Settings: RateCard, Backup, theme audit
+
+1. Collapsible RateCard (WS-E): on Home, below the balance card. Verify it is
    collapsed by default; its header is a single pressable (accessibilityState
    expanded); tap -> expands to the prices table + converter; tap again ->
    collapses; leave Home and come back -> the collapsed/expanded choice persisted.
    Also open the Settings «أسعار الصرف» / "Exchange rates" section: it must
    render (rates, last update) without crashing. Stale or last-known rates are
    fine; invented rates are a bug.
-4. Backup section (WS-C): Settings -> «النسخ الاحتياطي» / "Backup". Verify the
+2. Backup section (WS-C): Settings -> «النسخ الاحتياطي» / "Backup". Verify the
    section renders: the backup list (empty is fine), and the create-backup and
    restore controls respond. You may start a backup, but do not get stuck in the
    system file picker: cancel out and note the state.
-5. Theme toggle: Settings -> theme (dark/light). Your persona's theme must match
+3. Theme toggle: Settings -> theme (dark/light). Your persona's theme must match
    the app's default (dark personas: Royal Emerald; light persona: Royal Ivory -
    the runner already set the system night mode). Toggle to the other theme and
    verify every screen you visit (Home, Transactions, Reports, Settings) renders
-   fully in the new theme: light = ivory background, white cards with visible
-   borders, no invisible buttons; dark = emerald background, readable gold/white
-   text. Then toggle back to your persona's theme.
+   fully in the new theme, then toggle back.
+   - Light audit (Royal Ivory): the balance card must STAY dark emerald with
+     white text; white cards must have visible borders; labels on gold buttons
+     must be dark `#0B1914` (never white-on-gold); small gold accents must use
+     `#856419`; no invisible buttons.
+   - Dark audit (Royal Emerald): deep emerald background (`#0B1914`), readable
+     gold/white text, no low-contrast labels.
 
-## Step 5 - Visual bug report (continuous, all steps)
+## Step 9 - Your persona's specialized probes
 
-While running steps 1-4, document every visual defect, especially on the tablet
-persona:
+Run the probes listed as step 9 of YOUR persona's `goal` in personas.json,
+exactly as written there (they differ per persona): split-transaction guard
+(30000 = 20000 + 10000, save blocked when the parts do not sum) and the
+normalized-search family for `ar-phone-dark`; theme flip dark->light WITHOUT
+restart for `ar-phone-light`; the full tablet layout audit (rail edge, 38/62
+panes, save-button visibility with the keyboard) for `ar-tablet-dark` and
+`ar-tablet-light`; backup phrase `Test1234!` + `.mfz` export via SAF (no
+restore, no wipe) and the wrong-PIN `111111` single-attempt check for
+`en-phone-dark`; the hide-amounts eye button + CSV export PIN gate + 120%
+truncation audit for `en-phone-light`; archive/restore of `Test Wallet 2` + the
+exchange-rate jump guard (x100/x1000, zero-strip) for `en-tablet-dark`; the
+language switch to العربية (rail must jump to the RIGHT edge immediately, then
+back to English) for `en-tablet-light`. Same rules: screenshot every probe,
+classify defects, and a tooling limitation is never an app bug.
+
+## Step 10 - Mandatory closing (relaunch integrity)
+
+1. Press the system Home button (`adb shell input keyevent KEYCODE_HOME`).
+2. Reopen the app (launcher icon or monkey relaunch; force-stop is NOT required).
+3. Verify the PIN lock screen appears - NOT the language chooser (the
+   LanguageFirstRunModal must stay gone forever).
+4. Unlock with `258046`.
+5. Verify every datum is intact: both accounts (`Test Wallet`, `Test Wallet 2`)
+   with correct balances, the income `500000` (`QA income`), the expense `25000`
+   (`قهوة أحمد` / `Ahmad coffee`), the transfer `10000`, the Food budget at
+   `25%` of `100000`, the `QA Person` receivable `50000` (`لي عند الناس`), and
+   consistent reports. Screenshot Home, the transactions log, the budget and the
+   reports.
+
+## Visual bug report (continuous, all steps)
+
+While running steps 1-9, document every visual defect, especially on the tablet
+personas:
 
 - Text truncation, ellipsis or clipped labels (watch the 115% / 120% font scales).
 - Double or mirrored RTL reversal in Arabic (regressions of the v3.7.2 direction
   contract): rows flipped twice, icons/chevrons/close buttons on the wrong side,
   Latin numbers or amounts mirrored inside Arabic sentences, the rail on the
-  wrong edge.
+  wrong edge. Judge direction by the ACTUAL visual order in the screenshots -
+  the back arrow points right in Arabic (left in English), the rail sits on the
+  right edge in Arabic, the budget bar fills from the right in Arabic, and
+  digits/amounts stay LTR inside Arabic text - NOT by any `dir` attribute.
 - Overlapping buttons or elements; content under the keyboard, the nav bar or
-  the gesture bar.
+  the gesture bar. On tablet forms, open the soft keyboard in landscape 1280x800
+  and verify the SAVE button stays visible (never hidden under the keyboard).
 - Margin/padding errors, dead space, stretched cards.
-- Tablet only: navigation rail (right edge in Arabic; 80dp icon rail at 600-767dp,
-  228dp rail with gold active state at >= 768dp; landscape 1280x800 is "expanded",
-  so rail + master-detail are expected); master-detail panes on Transactions,
-  Accounts and Debts (list 42% at the logical start, detail 58%, separator
-  between, detail placeholder when nothing is selected); no double scroll;
-  content capped by the max width.
+- Tablet only: navigation rail (right edge in Arabic, LEFT edge in English; 80dp
+  icon rail at 600-767dp, 228dp rail with gold active state at >= 768dp;
+  landscape 1280x800 is "expanded", so rail + master-detail are expected);
+  master-detail panes on Transactions, Accounts and Debts — list `~38%` /
+  detail `~62%` (masterRatio 0.38; report any 42/58 or single-pane-only layout
+  as a defect), separator between, detail placeholder when nothing is selected;
+  no double scroll; content capped by the max width.
 
 Classify every finding:
 
 - P0 (blocker): crash, data loss, lock unreachable or bypassable, a flow
   impossible to complete, any biometric prompt on the sensor-less device.
 - P1 (major): feature broken or misleading, truncated text that hides meaning,
-  wrong RTL order, wrong numbers in reports or search.
+  wrong RTL/LTR visual order, wrong numbers in reports or search.
 - P2 (minor/cosmetic): margins, alignment, polish issues that do not block use.
 
 In report.md write both labels ("Severity: major (P1)"). In findings.json use the
@@ -238,7 +321,7 @@ Write both files with the Write tool (writing through the shell is blocked).
 1. `results/<persona>/report.md`
    - 5-line summary with the device (persona id, device name, API level, font
      scale, theme, language) and the app version you observed.
-   - Step completion table: steps 1-5, done/blocked, screenshot range.
+   - Step completion table: steps 1-10, done/blocked, screenshot range.
    - Issues, most severe first. For each: P-class + severity, screenshot number(s),
      steps to reproduce, actual result, expected result.
    - Device-specific layout problems (same format, shorter).
