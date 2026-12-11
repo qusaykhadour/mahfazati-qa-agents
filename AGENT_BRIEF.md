@@ -24,7 +24,13 @@ in order.
 - Lock: PIN-first. The app lock can be set with a PIN on every device; biometrics
   are an optional second layer only when a fingerprint sensor exists and is
   enrolled. The emulators have NO fingerprint sensor: no biometric prompt may
-  ever appear. The re-lock grace after an unlock is 4 seconds (AUTH_GRACE_MS).
+  ever appear. Auto-lock after backgrounding is **15 minutes** (`AUTO_LOCK_MS`
+  = `15 * 60 * 1000` in `src/lib/security.ts`): pressing Home and coming back
+  within that window must return you to the same screen with NO PIN prompt, and
+  that is the intended behaviour - never a bug. `AUTH_GRACE_MS` (4 seconds) is a
+  DIFFERENT constant: it only ignores transient AppState events right after an
+  authentication ends. It is NOT the re-lock delay, so waiting 4 seconds (or 10)
+  and expecting a lock screen is a spec error, not an app defect.
 - Themes: dark = "Royal Emerald" (deep emerald #0B1914 background, gold accents),
   light = "Royal Ivory" (ivory #F2F5F3 background, white cards with visible
   borders, emerald primary). The runner already set the system theme from your
@@ -149,10 +155,14 @@ These values are throwaway, emulator-only test data.
    twice if the app asks to confirm). If the app offers biometrics/fingerprint as
    an optional second layer, SKIP/DECLINE it - this device has no sensor and the
    lock must be PIN-only.
-3. Background the app (KEYCODE_HOME), wait about 10 seconds (`sleep 10`, longer
-   than the 4-second re-lock grace), then relaunch the app.
-4. Verify the lock screen appears, enter `258046` and unlock successfully.
-   Screenshot every stage (lock screen, PIN entry, Home after unlock).
+3. Background the app (KEYCODE_HOME), wait about 10 seconds, then relaunch it.
+   `AUTO_LOCK_MS` is 15 minutes, so the app must come back UNLOCKED here: a PIN
+   lock screen inside this window is a finding (re-lock too aggressive), NOT a
+   pass.
+4. Then verify the cold-boot lock: force-stop the app (`am force-stop`), relaunch
+   it and screenshot - the PIN lock screen must appear (never the language
+   chooser). Enter `258046` and unlock successfully. Screenshot every stage
+   (lock screen, PIN entry, Home after unlock).
 5. Verify NO fingerprint/biometric prompt appeared anywhere in this step: no
    system biometric dialog, no in-app fingerprint offer, no "enable biometrics"
    nudge. Any biometric prompt on this sensor-less device is a P0 finding.
@@ -282,9 +292,11 @@ classify defects, and a tooling limitation is never an app bug.
 
 1. Press the system Home button (`adb shell input keyevent KEYCODE_HOME`).
 2. Reopen the app (launcher icon or monkey relaunch; force-stop is NOT required).
-3. Verify the PIN lock screen appears - NOT the language chooser (the
-   LanguageFirstRunModal must stay gone forever).
-4. Unlock with `258046`.
+3. Verify you return to the SAME screen unlocked with NO PIN prompt (the
+   auto-lock window is 15 minutes, `AUTO_LOCK_MS`), and NOT to the language
+   chooser (the LanguageFirstRunModal must stay gone forever).
+4. Then verify the lock survives a cold boot: force-stop, relaunch, the PIN lock
+   screen must appear, unlock with `258046`.
 5. Verify every datum is intact: both accounts (`Test Wallet`, `Test Wallet 2`)
    with correct balances, the income `500000` (`QA income`), the expense `25000`
    (`قهوة أحمد` / `Ahmad coffee`), the transfer `10000`, the Food budget at
