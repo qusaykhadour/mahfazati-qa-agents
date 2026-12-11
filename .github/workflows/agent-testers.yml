@@ -316,12 +316,23 @@ jobs:
           sudo systemctl restart dnsmasq
           for h in $HOSTS; do for ip in $(dig +short A "$h" @8.8.8.8 | grep -E '^[0-9.]+$'); do sudo iptables -I OUTPUT -d "$ip" -j REJECT; done; done
 
-      - name: Device profile (fallback to pixel_6)
+      - name: Device profile (never fall back to pixel_6)
         id: profile
         env: { WANTED: "${{ matrix.profile }}" }
         run: |
-          if "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" list device -c 2>/dev/null | grep -qx "$WANTED"; then echo "profile=$WANTED" >> "$GITHUB_OUTPUT"
-          else echo "profile=pixel_6" >> "$GITHUB_OUTPUT"; echo "Profile $WANTED missing, pixel_6 used" >> "$GITHUB_STEP_SUMMARY"; fi
+          if "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" list device -c 2>/dev/null | grep -qx "$WANTED"; then
+            echo "profile=$WANTED" >> "$GITHUB_OUTPUT"
+            echo "patch_lcd=false" >> "$GITHUB_OUTPUT"
+            echo "Device profile '$WANTED' is available on this runner - used as-is." >> "$GITHUB_STEP_SUMMARY"
+          else
+            # Never drop a tablet persona onto a phone profile (the old pixel_6 fallback
+            # silently changed the device under test). Empty profile -> the action creates
+            # the AVD with default hardware (no --device), and patch_lcd_config.sh below
+            # writes the explicit 1280x800@240 tablet dimensions into its config.ini.
+            echo "profile=" >> "$GITHUB_OUTPUT"
+            echo "patch_lcd=true" >> "$GITHUB_OUTPUT"
+            echo "::warning::device profile '$WANTED' is missing on this runner - AVD created with default hardware + explicit 1280x800@240 config.ini patch (no pixel_6 fallback)" >> "$GITHUB_STEP_SUMMARY"
+          fi
 
       - name: Enable KVM
         run: |
@@ -396,6 +407,7 @@ jobs:
           APP_SOURCE: ${{ inputs.source_repo || github.repository }}
           APP_REF: ${{ inputs.ref }}
           APP_COMMIT: ${{ needs.build-android.outputs.app_commit }}
+          LCD_PATCH: ${{ steps.profile.outputs.patch_lcd }}
         with:
           api-level: ${{ matrix.api }}
           target: google_apis
@@ -403,6 +415,10 @@ jobs:
           profile: ${{ steps.profile.outputs.profile }}
           ram-size: 4096M
           disable-animations: true
+          # Runs after AVD creation, before boot: when the wanted device profile
+          # (pixel_tablet) is missing on the runner, rewrites config.ini with the
+          # explicit 1280x800@240 tablet dimensions. No-op otherwise.
+          pre-emulator-launch-script: bash scripts/android/patch_lcd_config.sh
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -dns-server 127.0.0.1
           # sleep 15 before the agent invocation: staggers model requests across
           # parallel matrix legs (OpenRouter free tier is only 20 requests/minute).
