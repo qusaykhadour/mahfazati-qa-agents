@@ -1,6 +1,7 @@
 # ANDROID-ONLY RUN: iOS (macOS) and web jobs are disabled below to save
-# OpenRouter free-tier quota and runner minutes. The APK is downloaded from the
-# public release v3.8.0 of qusaykhadour/mahfazati instead of being built.
+# OpenRouter free-tier quota and runner minutes. The APK is downloaded, not built:
+# first the x86_64 CI artifact of qusaykhadour/mahfazati (the emulator here is
+# x86_64), then the public release v3.8.0 as a fallback - see build-android below.
 # One click: build the app for Android and iOS, then give one emulator or
 # simulator to each persona, each driven by a headless Claude Code agent.
 # Everything readable (build logs, screenshots, reports) is encrypted with
@@ -174,28 +175,92 @@ jobs:
           path: ~/.npm
           key: npm-android-${{ hashFiles('**/package-lock.json') }}
           restore-keys: npm-android-
-      # APK sourcing: download the app package from the public release v3.8.0 of
-      # qusaykhadour/mahfazati (asset app-release-test-apk*.apk) instead of building
-      # from source. Pattern-based and tolerant: gh CLI first, GitHub Releases API +
-      # curl as fallback. Setting the android_build input restores the template's
-      # build/prebuilt path (keep-apk.yml documents it).
-      - name: Download APK (release v3.8.0 of qusaykhadour/mahfazati)
+      # APK sourcing: the app is not built here, it is downloaded. Two sources, in order:
+      #  1. PRIMARY - the CI artifact "mahfazati-qa-x86_64-apk", uploaded by the manual
+      #     "qa-x86_64-apk" job of qusaykhadour/mahfazati (dispatch it with
+      #     build_qa_apk=true). It holds one file, "mahfazati-qa-x86_64.apk", built with
+      #     -PreactNativeArchitectures=arm64-v8a,x86_64: the only package the x86_64
+      #     emulator of the "android" job below can run.
+      #  2. FALLBACK - the public release v3.8.0 of the same repo, as before. That package
+      #     ships arm64-v8a + armeabi-v7a native libs only, so the ABI gate in step 3
+      #     fails on purpose with instructions instead of letting the app die at launch
+      #     ("couldn't find DSO to load: libreactnative.so") on every persona.
+      # Reading another repository's artifact needs a token that may see it: the
+      # MAHFAZATI_REPO_TOKEN secret, else github.token, which is scoped to THIS repo and
+      # is refused with 403/404 there. A refusal is a warning, never a step failure.
+      # Setting the android_build input restores the template's build/prebuilt path
+      # (keep-apk.yml documents it).
+      - name: Download APK (x86_64 CI artifact, else release v3.8.0)
         if: inputs.android_build == ''
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.MAHFAZATI_REPO_TOKEN || github.token }}
         run: |
           set -euo pipefail
-          gh release download v3.8.0 --repo qusaykhadour/mahfazati --pattern "*.apk" --clobber || true
-          APK=$(find . -maxdepth 1 -name '*.apk' | head -1)
+          APP_REPO=qusaykhadour/mahfazati
+          ARTIFACT_NAME=mahfazati-qa-x86_64-apk
+          ARTIFACT_FILE=mahfazati-qa-x86_64.apk
+          RELEASE_TAG=v3.8.0
+          APK=""
+
+          # 1) PRIMARY: the newest unexpired artifact of that name (list is newest-first)
+          mkdir -p qa-apk
+          HTTP=$(curl -sS -o qa-apk/artifacts.json -w '%{http_code}' \
+            -H "Accept: application/vnd.github+json" \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            "https://api.github.com/repos/$APP_REPO/actions/artifacts?name=$ARTIFACT_NAME&per_page=20" || true)
+          # .artifacts is the list shape; a missing/invalid body simply yields no match
+          MATCH=$(jq -r --arg n "$ARTIFACT_NAME" '
+            (.artifacts // [] | map(select(.name == $n and (.expired // false) == false))
+              | sort_by(.created_at // "") | reverse | .[0] // empty
+              | "\(.id) \(.archive_download_url)")' qa-apk/artifacts.json || true)
+          if [ -n "$MATCH" ]; then
+            echo "CI artifact $ARTIFACT_NAME: id ${MATCH%% *} (HTTP $HTTP) - downloading"
+            # -L follows the redirect to the signed blob URL the API answers with
+            if curl -fsSL -o qa-apk/artifact.zip \
+                 -H "Accept: application/vnd.github+json" \
+                 -H "Authorization: Bearer $GH_TOKEN" "${MATCH#* }" && unzip -oq qa-apk/artifact.zip -d qa-apk/unzipped; then
+              # contract: one file named $ARTIFACT_FILE; a lone *.apk is accepted as well
+              APK=$(find qa-apk/unzipped -type f -name "$ARTIFACT_FILE" | head -1 || true)
+              if [ -z "$APK" ] && [ "$(find qa-apk/unzipped -type f -name '*.apk' | wc -l)" -eq 1 ]; then
+                APK=$(find qa-apk/unzipped -type f -name '*.apk' | head -1 || true)
+              fi
+            fi
+            [ -n "$APK" ] || echo "::warning::artifact $ARTIFACT_NAME could not be downloaded or held no .apk - falling back to release $RELEASE_TAG"
+          else
+            echo "::warning::no unexpired artifact named $ARTIFACT_NAME in $APP_REPO (HTTP $HTTP): the cross-repo read needs a MAHFAZATI_REPO_TOKEN secret in this repo, its own token is refused with 403/404 - falling back to release $RELEASE_TAG"
+            head -c 300 qa-apk/artifacts.json 2>/dev/null || true
+            echo
+          fi
+
+          # 2) FALLBACK: release $RELEASE_TAG, kept exactly as it was (gh CLI, then the
+          #    Releases API + curl). It runs only when the artifact gave no APK.
           if [ -z "$APK" ]; then
-            URL=$(curl -fsSL -H "Accept: application/vnd.github+json" -H "Authorization: Bearer $GH_TOKEN" \
-              https://api.github.com/repos/qusaykhadour/mahfazati/releases/tags/v3.8.0 \
-              | jq -r '[.assets[] | select(.name | endswith(".apk")) | .browser_download_url][0] // empty')
-            [ -n "$URL" ] || { echo "::error::No .apk asset in release v3.8.0 of qusaykhadour/mahfazati"; exit 1; }
-            curl -fsSL -o downloaded.apk "$URL"
-            APK=downloaded.apk
+            gh release download "$RELEASE_TAG" --repo "$APP_REPO" --pattern "*.apk" --clobber || true
+            APK=$(find . -maxdepth 1 -name '*.apk' | head -1 || true)
+            if [ -z "$APK" ]; then
+              URL=$(curl -fsSL -H "Accept: application/vnd.github+json" -H "Authorization: Bearer $GH_TOKEN" \
+                "https://api.github.com/repos/$APP_REPO/releases/tags/$RELEASE_TAG" \
+                | jq -r '[.assets[] | select(.name | endswith(".apk")) | .browser_download_url][0] // empty')
+              [ -n "$URL" ] || { echo "::error::no .apk from the artifact $ARTIFACT_NAME and none in release $RELEASE_TAG of $APP_REPO"; exit 1; }
+              curl -fsSL -o downloaded.apk "$URL"
+              APK=downloaded.apk
+            fi
           fi
           mv "$APK" app.apk
+
+          # 3) MANDATORY ABI gate, before anything downstream touches app.apk: the
+          #    emulator runs "arch: x86_64", so the package must carry the x86_64 JNI lib.
+          #    The listing is read once into a variable: with "set -o pipefail" a
+          #    "unzip -l app.apk | grep -q ..." can report a false miss, because grep -q
+          #    exits at the first match and unzip then dies on a closed pipe (SIGPIPE).
+          LIST=$(unzip -l app.apk)
+          if ! grep -q "lib/x86_64/libreactnative.so" <<<"$LIST"; then
+            echo "::error::app.apk carries no x86_64 native library (lib/x86_64/libreactnative.so): the x86_64 emulator cannot load it, so the app would crash at launch on every persona"
+            echo "--- ABIs actually present in app.apk ---"
+            grep -o 'lib/[^/]*/' <<<"$LIST" | sort -u || true
+            echo "Fix: dispatch the qa-x86_64-apk workflow in $APP_REPO with build_qa_apk=true (it uploads the artifact $ARTIFACT_NAME, built with -PreactNativeArchitectures=arm64-v8a,x86_64), then re-run this workflow. If the artifact read above was refused, also add a MAHFAZATI_REPO_TOKEN secret to this repo so the cross-repo artifact download can be authorised."
+            exit 1
+          fi
           echo "Downloaded APK: $(sha256sum app.apk)"
       - name: Build APK (any framework, log kept private)
         if: inputs.android_build != ''
