@@ -5,6 +5,7 @@
 set -euo pipefail
 export PYTHONUTF8=1   # Python on Windows writes cp1252 otherwise: titles in Arabic or Turkish would stop it
 RUN=$1
+REPORTS=0   # decrypted folders holding a readable report.md: a run that produced none is a failed run
 REPO=$(gh repo view --json nameWithOwner -q .nameWithOwner)
 PRIV=${2:-$HOME/.mobile-agent-testers/${REPO//\//_}.pem}; OUT=${3:-runs/$1}
 # a clean start: what an earlier try left there makes gh refuse to extract ("file exists")
@@ -33,9 +34,18 @@ for key in "$OUT"/enc/*/*.key.bin; do
   fi
   tar xzf "$tgz" -C "$OUT/$name"
   rm -f "$tgz"
+  # a decrypted folder only counts as a result when an agent (or the map maker) left a
+  # report in it: the agent writes results/<persona>/report.md, the robot the same path
+  [ -n "$(find "$OUT/$name" -type f -name report.md -print -quit 2>/dev/null)" ] && REPORTS=$((REPORTS + 1)) || true
   # no agent-output.json: no agent ran (map=robot, the map maker with no model)
   [ -f "$OUT/$name/results/agent-output.json" ] && python3 -c "" 2>/dev/null && python3 "$(dirname "$0")/agent_status.py" "$OUT/$name/results/agent-output.json" "$OUT/$name/results/agent-errors.txt" "$name" || true
 done
+# Nothing decryptable, or nothing but empty folders: say so instead of writing a
+# SUMMARY.md that reads like a clean run.
+if [ "$REPORTS" -eq 0 ]; then
+  echo "::error::no report.md in the decrypted results of run $RUN: SUMMARY.md was not written - read the run log to see where the agents stopped (agent error, rejected key, or zero UI actions)"
+  exit 1
+fi
 echo "Decrypted into $OUT"
 if python3 -c "" 2>/dev/null; then   # Windows without Python: the results are there, only the summary is skipped
   python3 "$(dirname "$0")/summarize.py" "$OUT" > "$OUT/SUMMARY.md" && echo "Summary: $OUT/SUMMARY.md"

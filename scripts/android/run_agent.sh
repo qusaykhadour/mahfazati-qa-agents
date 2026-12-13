@@ -120,6 +120,14 @@ if [ "${RECORD_VIDEO:-false}" = true ]; then
     done ) &
   REC=$!
 fi
+# The recording lives on the phone until it is pulled here. Call this before every early
+# exit: a failed run is exactly the run whose video explains what went wrong.
+stop_recording() {
+  [ -n "${REC:-}" ] || return 0
+  touch /tmp/stop-rec; adb shell pkill -INT screenrecord; sleep 4; kill "$REC" 2>/dev/null
+  mkdir -p "results/$PERSONA/video"
+  for f in $(adb shell ls /data/local/tmp/ | tr -d '\r' | grep '^rec_'); do adb pull "/data/local/tmp/$f" "results/$PERSONA/video/" >/dev/null 2>&1; done
+}
 # 5. The agent: only the listed tools, nothing else (another model API if llm_base_url is set).
 # Its adb goes through scripts/android/shim/adb, which notes each tap and runs the real adb:
 # scripts/ecr_trace.py turns these notes into a path that replays with no model.
@@ -198,16 +206,23 @@ case "${MAP:-none}" in
       sleep "$WAIT"; WAIT=$(( WAIT * 2 )); ATTEMPT=$(( ATTEMPT + 1 ))
     done
     python3 scripts/agent_status.py results/agent-output.json results/agent-errors.txt "$PERSONA" || true
+    # A silent failure is the worst one: the job used to carry on and upload an empty
+    # artifact, so a dead key, a model that never called a tool, or a run that wrote no
+    # report all looked like a green run. Fail the job here, with the reason in the log.
+    # CODE is claude's exit code, actions.tsv is empty when the agent took no UI action
+    # (the adb shim writes one line per tap/type), report.md is its final answer.
+    if [ "$CODE" -ne 0 ] || [ ! -s "$ECR_ACTION_LOG" ] || [ ! -f "results/$PERSONA/report.md" ]; then
+      stop_recording   # keep the video of a failed run, then fail the job
+      echo "::error::Agent failed or took zero UI actions (exit $CODE)"
+      exit 1
+    fi
     python3 scripts/ecr_trace.py "results/$PERSONA" --persona "$PERSONA" --app-id "$APP_ID" --agent-output results/agent-output.json || true   # never fails the run
     # When traces are kept for this persona and app (traces/<app>/<persona>/): did the agent reach their last screen?
     python3 scripts/goal_check.py "results/$PERSONA" --persona "$PERSONA" --app-id "$APP_ID" || true
     ;;
 esac
-if [ -n "$REC" ]; then
-  touch /tmp/stop-rec; adb shell pkill -INT screenrecord; sleep 4; kill "$REC" 2>/dev/null
-  mkdir -p "results/$PERSONA/video"
-  for f in $(adb shell ls /data/local/tmp/ | tr -d '\r' | grep '^rec_'); do adb pull "/data/local/tmp/$f" "results/$PERSONA/video/" >/dev/null 2>&1; done
-fi
+# The same call on a successful run (the failure path above already made it before exiting).
+[ -n "${REC:-}" ] && stop_recording
 # 6. Optional: the path just written is replayed on the same phone, with no model (docs/replay.md)
 if [ "${REPLAY_PATH:-false}" = true ]; then
   for d in "results/$PERSONA" "results/$PERSONA"/map-* "results/$PERSONA/agent"; do

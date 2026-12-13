@@ -63,8 +63,10 @@ on:
         description: "Bug to reproduce instead of exploring: an issue (owner/repo#123 or its URL) or the steps as text. Agents follow it: read it first"
         default: ""
       model:
-        description: "Model: sonnet, opus, haiku (cheapest) or a full Claude id. With llm_base_url, the provider's model name"
-        # Android-only run: default to the OpenRouter free-tier vision model.
+        description: "Model: the free vision model below (1M context), or sonnet, opus, haiku (cheapest) or a full Claude id. With llm_base_url, the provider's model name"
+        # Android-only run: the default is the OpenRouter free-tier vision model, and the
+        # workflow env below passes this input straight through to ANTHROPIC_MODEL, so one
+        # click can swap the model without editing the file.
         # Fallback (vision-capable only): google/gemma-4-26b-a4b-it:free
         default: nvidia/nemotron-3.5-super-vl:free
       llm_base_url:
@@ -102,13 +104,19 @@ permissions:
   actions: read
   issues: read   # bug_report: read the issue to reproduce
 
-# OpenRouter free tier: the Claude Code agents talk to an Anthropic-compatible
-# API at OpenRouter instead of Anthropic. Free tier: ~50 requests/day, 20 RPM.
-# The key lives ONLY in the OPENROUTER_API_KEY secret; never hardcode it here.
+# Provider wiring, in one place: the Claude Code agents talk to an
+# Anthropic-compatible API, so they only need a base URL, a key and a model name.
+#  - default: OpenRouter's free tier (~50 requests/day, 20 RPM), key in the
+#    OPENROUTER_API_KEY secret
+#  - custom provider: the llm_base_url input (or a repo variable LLM_BASE_URL) plus
+#    the LLM_API_KEY secret; scripts/llm_env.sh re-applies the same three values to
+#    the agent process, so a run never depends on these defaults
+# The model is always the model input, never a literal. Keys live ONLY in secrets:
+# never hardcode one here.
 env:
-  ANTHROPIC_BASE_URL: https://openrouter.ai/api
-  ANTHROPIC_AUTH_TOKEN: ${{ secrets.OPENROUTER_API_KEY }}
-  ANTHROPIC_MODEL: nvidia/nemotron-3.5-super-vl:free
+  ANTHROPIC_BASE_URL: ${{ inputs.llm_base_url || vars.LLM_BASE_URL || 'https://openrouter.ai/api' }}
+  ANTHROPIC_AUTH_TOKEN: ${{ (inputs.llm_base_url || vars.LLM_BASE_URL) && secrets.LLM_API_KEY || secrets.OPENROUTER_API_KEY }}
+  ANTHROPIC_MODEL: ${{ inputs.model }}
   # Fallback model (vision-capable only), documented, not active:
   # ANTHROPIC_MODEL_FALLBACK: google/gemma-4-26b-a4b-it:free
 
@@ -131,6 +139,44 @@ jobs:
           TEMPLATE_KEY=3852fd09efc2d4fca26e8154e0595b241b82b850ddcc78bbee2961b03fb3a551
           KEY=$(sha256sum results_public.pem | cut -d' ' -f1)
           [ "$KEY" != "$TEMPLATE_KEY" ] || [ "$GITHUB_REPOSITORY" = pierridotite/mobile-agent-testers ] || { echo "::error::results_public.pem is still the template's key: run ./setup.sh, which creates your key and commits it"; exit 1; }
+      # Fail fast, and say why, when the model key is dead. Without this check a rejected
+      # or expired key only shows up minutes later inside an emulator job as an agent that
+      # exits 401 with nothing in the public log but a stack trace. Only the HTTP status is
+      # printed, never the key. A replay-only run calls no model, so it skips the check.
+      - name: API preflight check
+        if: inputs.replay_traces == '' || inputs.repair != ''
+        env:
+          BASE_IN: ${{ inputs.llm_base_url || vars.LLM_BASE_URL }}
+          LLM_KEY: ${{ secrets.LLM_API_KEY }}
+          OPENROUTER_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+        run: |
+          if [ -n "$BASE_IN" ]; then
+            # a custom provider (Anthropic/OpenAI-compatible): /models is the endpoint
+            # that most of them refuse with 401 for a dead key
+            CHECK_URL="${BASE_IN%/}/models"
+            KEY="$LLM_KEY"; KEY_NAME=LLM_API_KEY
+          else
+            # OpenRouter: /api/v1/models is PUBLIC and answers 200 even for a dead key
+            # (measured 2026-12-13), so the check asks the endpoint that judges the key
+            # itself: 401 for a missing or rejected key, 200 only for a live one
+            CHECK_URL="https://openrouter.ai/api/v1/key"
+            KEY="${OPENROUTER_KEY:-$LLM_KEY}"; KEY_NAME=OPENROUTER_API_KEY
+          fi
+          if [ -z "$KEY" ]; then
+            echo "::error::no API key set: add the $KEY_NAME secret to this repository"
+            exit 1
+          fi
+          CODE=$(curl -sS -o /dev/null -w "%{http_code}" --max-time 15 \
+            -H "Authorization: Bearer $KEY" "$CHECK_URL") || CODE=000
+          if [ "$CODE" = "000" ]; then
+            echo "::error::no answer from $CHECK_URL within 15s: the $KEY_NAME secret was not checked"
+            exit 1
+          fi
+          if [ "$CODE" != "200" ]; then
+            echo "::error::API key rejected or expired (HTTP $CODE) - $KEY_NAME refused by $CHECK_URL"
+            exit 1
+          fi
+          echo "API key accepted (HTTP $CODE) by $KEY_NAME"
       - id: m
         env:
           A: ${{ inputs.android_personas }}
@@ -459,7 +505,8 @@ jobs:
           APP_ID: ${{ inputs.app_id }}
           BRIEF: ${{ inputs.bug_report != '' && inputs.brief == 'AGENT_BRIEF.md' && 'briefs/reproduce.md' || inputs.brief }}
           MODEL: ${{ inputs.model }}
-          LLM_BASE_URL: ${{ inputs.llm_base_url }}
+          # a custom provider: the input wins, else the repo variable set once for every run
+          LLM_BASE_URL: ${{ inputs.llm_base_url || vars.LLM_BASE_URL }}
           LLM_API_KEY: ${{ (inputs.replay_traces == '' || inputs.repair != '') && secrets.LLM_API_KEY || '' }}
           BLOCK_HOSTS: ${{ inputs.block_hosts }}
           RECORD_VIDEO: ${{ inputs.record_video }}
@@ -596,7 +643,7 @@ jobs:
           APP_ID: ${{ inputs.app_id }}
           BRIEF: ${{ inputs.bug_report != '' && inputs.brief == 'AGENT_BRIEF.md' && 'briefs/reproduce.md' || inputs.brief }}
           MODEL: ${{ inputs.model }}
-          LLM_BASE_URL: ${{ inputs.llm_base_url }}
+          LLM_BASE_URL: ${{ inputs.llm_base_url || vars.LLM_BASE_URL }}
           LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
           BLOCK_HOSTS: ${{ inputs.block_hosts }}
           RECORD_VIDEO: ${{ inputs.record_video }}
@@ -671,7 +718,7 @@ jobs:
           WEB_URL: ${{ inputs.web_url }}
           BRIEF: ${{ inputs.bug_report != '' && inputs.brief == 'AGENT_BRIEF.md' && 'briefs/reproduce.md' || inputs.brief }}
           MODEL: ${{ inputs.model }}
-          LLM_BASE_URL: ${{ inputs.llm_base_url }}
+          LLM_BASE_URL: ${{ inputs.llm_base_url || vars.LLM_BASE_URL }}
           LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
           BLOCK_HOSTS: ${{ inputs.block_hosts }}
           RECORD_VIDEO: ${{ inputs.record_video }}
