@@ -1,7 +1,7 @@
 # ANDROID-ONLY RUN: iOS (macOS) and web jobs are disabled below to save
 # OpenRouter free-tier quota and runner minutes. The APK is downloaded, not built:
 # first the x86_64 CI artifact of qusaykhadour/mahfazati (the emulator here is
-# x86_64), then the public release v3.8.0 as a fallback - see build-android below.
+# x86_64), then the public release v3.9.1 as a fallback - see build-android below.
 # One click: build the app for Android and iOS, then give one emulator or
 # simulator to each persona, each driven by a headless Claude Code agent.
 # Everything readable (build logs, screenshots, reports) is encrypted with
@@ -181,8 +181,9 @@ jobs:
       #     build_qa_apk=true). It holds one file, "mahfazati-qa-x86_64.apk", built with
       #     -PreactNativeArchitectures=arm64-v8a,x86_64: the only package the x86_64
       #     emulator of the "android" job below can run.
-      #  2. FALLBACK - the public release v3.8.0 of the same repo, as before. That package
-      #     ships arm64-v8a + armeabi-v7a native libs only, so the ABI gate in step 3
+      #  2. FALLBACK - the public release v3.9.1 of the same repo, as before. That package
+      #     also ships arm64-v8a + armeabi-v7a native libs only (checked on the v3.9.1
+      #     asset, 2026-12-13), so the ABI gate in step 3
       #     fails on purpose with instructions instead of letting the app die at launch
       #     ("couldn't find DSO to load: libreactnative.so") on every persona.
       # Reading another repository's artifact needs a token that may see it: the
@@ -190,7 +191,7 @@ jobs:
       # is refused with 403/404 there. A refusal is a warning, never a step failure.
       # Setting the android_build input restores the template's build/prebuilt path
       # (keep-apk.yml documents it).
-      - name: Download APK (x86_64 CI artifact, else release v3.8.0)
+      - name: Download APK (x86_64 CI artifact, else release v3.9.1)
         if: inputs.android_build == ''
         env:
           GH_TOKEN: ${{ secrets.MAHFAZATI_REPO_TOKEN || github.token }}
@@ -199,7 +200,7 @@ jobs:
           APP_REPO=qusaykhadour/mahfazati
           ARTIFACT_NAME=mahfazati-qa-x86_64-apk
           ARTIFACT_FILE=mahfazati-qa-x86_64.apk
-          RELEASE_TAG=v3.8.0
+          RELEASE_TAG=v3.9.1
           APK=""
 
           # 1) PRIMARY: the newest unexpired artifact of that name (list is newest-first)
