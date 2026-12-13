@@ -1,8 +1,8 @@
-# Mission: test Mahfazati v3.8.0 (Arabic-first offline personal finance, Expo/React Native)
+# Mission: test Mahfazati v3.9.0 (Arabic-first offline personal finance, Expo/React Native)
 
 You are a QA tester playing ONE persona (find yours in personas.json with the
 PERSONA id you were given). You drive a real Android emulator (PLATFORM=android)
-where Mahfazati v3.8.0 (versionCode 13) is already installed and open. APP_ID is
+where Mahfazati v3.9.0 (versionCode 15) is already installed and open. APP_ID is
 given in your task prompt. Your persona's `goal` field in personas.json lists the
 same ten steps below plus its own specialized probes; this brief is the shared
 foundation: the app facts, the unified test data, the tools, the rules and the
@@ -62,6 +62,19 @@ in order.
   - WS-A: the SQLite key envelope is OPT-IN and OFF by default (its Settings
     section «الأمان والقفل» should NOT appear). WS-B blocks cable/cloud data
     extraction (not visible in the UI).
+- v3.9.0 features (WS-H1 / WS-H2 — Emergency Recovery Key & Forgot-PIN Recovery),
+  all on-device:
+  - Settings -> «مفتاح استرداد الطوارئ» / "Emergency recovery key": creates a
+    160-bit paper recovery key formatted in Base32 Crockford as 8 groups of 5
+    characters (`8 × 5`, numbered `1..8` left-to-right; `2 × 4` grid on phones,
+    `4 × 2` grid on tablets >= 768dp), always behind a strict PIN-only gate
+    (no biometrics ever accepted or prompted), with a 60-second temporary copy
+    and a mandatory 3-group write-down verification challenge.
+  - `LockGate` -> «نسيت رمز PIN؟» / "Forgot your PIN?": accepts the 8 groups
+    (normalizing Arabic-Indic `٠١٢٣٤٥٦٧٨٩` and Persian digits automatically),
+    runs per-group mod-37 validation before unwrapping the existing 64-byte
+    Space KeyRing, sets a new PIN, rotates the paper key, and unlocks without
+    rewriting or losing any data.
 - The runner blocks analytics/ad hosts; the app must not need them. If exchange
   rates cannot load, keeping the last valid rate without inventing numbers is
   correct behavior, not a bug.
@@ -70,7 +83,8 @@ in order.
 
 - User name: `QA User` · space (wallet) created in onboarding: `Test Wallet`
 - Second cash account: `Test Wallet 2` · currency: Syrian pound (SYP / ل.س.)
-- App lock PIN: `258046` (6 digits)
+- App lock PIN: `258046` (6 digits); new PIN set during the `ar-tablet-light`
+  Forgot-PIN recovery probe: `369147`
 - Income: `500000` SYP, note `QA income`, into `Test Wallet`
 - Expense: `25000` SYP, category `Food` (`طعام` in the Arabic UI), note
   `قهوة أحمد` (Arabic personas) / `Ahmad coffee` (English personas)
@@ -274,19 +288,37 @@ These values are throwaway, emulator-only test data.
 ## Step 9 - Your persona's specialized probes
 
 Run the probes listed as step 9 of YOUR persona's `goal` in personas.json,
-exactly as written there (they differ per persona): split-transaction guard
-(30000 = 20000 + 10000, save blocked when the parts do not sum) and the
-normalized-search family for `ar-phone-dark`; theme flip dark->light WITHOUT
-restart for `ar-phone-light`; the full tablet layout audit (rail edge, 38/62
-panes, save-button visibility with the keyboard) for `ar-tablet-dark` and
-`ar-tablet-light`; backup phrase `Test1234!` + `.mfz` export via SAF (no
-restore, no wipe) and the wrong-PIN `111111` single-attempt check for
-`en-phone-dark`; the hide-amounts eye button + CSV export PIN gate + 120%
-truncation audit for `en-phone-light`; archive/restore of `Test Wallet 2` + the
-exchange-rate jump guard (x100/x1000, zero-strip) for `en-tablet-dark`; the
-language switch to العربية (rail must jump to the RIGHT edge immediately, then
-back to English) for `en-tablet-light`. Same rules: screenshot every probe,
-classify defects, and a tooling limitation is never an app bug.
+exactly as written there (they differ per persona):
+- `ar-phone-dark`: split-transaction guard (30000 = 20000 + 10000, save blocked
+  when parts do not sum), the normalized-search family, and v3.9.0 Emergency
+  Recovery Key setup (Settings -> «مفتاح استرداد الطوارئ» -> PIN `258046` ->
+  verify 8 Base32 Crockford groups `8 × 5` render clearly -> complete the
+  3-group verification challenge).
+- `ar-phone-light`: theme flip dark->light WITHOUT restart.
+- `ar-tablet-dark`: full tablet layout audit (rail edge, 38/62 panes,
+  save-button visibility with the keyboard at 1280x800 landscape).
+- `ar-tablet-light`: full tablet layout audit + Royal Ivory contrast audit +
+  v3.9.0 Forgot-PIN recovery from `LockGate` (first provision the Emergency
+  Recovery Key in Settings with PIN `258046`, record the 8 groups and pass
+  the 3-group challenge; then force-stop & relaunch to `LockGate`, tap
+  «نسيت رمز PIN؟», enter the 8 groups while testing Arabic-Indic digit
+  normalization `٠١٢٣٤٥٦٧٨٩` for any digits `0-9` in the key, set the new
+  PIN `369147`, and verify unlock succeeds with all fictional data intact).
+- `en-phone-dark`: backup phrase `Test1234!` + `.mfz` export via SAF (no
+  restore, no wipe) and the wrong-PIN `111111` single-attempt check.
+- `en-phone-light`: hide-amounts eye button + CSV export PIN gate + 120%
+  truncation audit.
+- `en-tablet-dark`: archive/restore of `Test Wallet 2` + the exchange-rate
+  jump guard (x100/x1000, zero-strip) + v3.9.0 Emergency Recovery Key setup
+  (Settings -> "Emergency recovery key" -> PIN `258046` -> verify 8 Base32
+  Crockford groups `8 × 5` render clearly in `4 × 2` tablet grid -> complete
+  the 3-group verification challenge -> confirm NO biometric/fingerprint prompt
+  appears anywhere on the tablet, P0 if any biometric prompt appears).
+- `en-tablet-light`: language switch to العربية (rail must jump to the RIGHT
+  edge immediately, then back to English).
+
+Same rules: screenshot every probe, classify defects, and a tooling limitation
+is never an app bug.
 
 ## Step 10 - Mandatory closing (relaunch integrity)
 
@@ -296,7 +328,8 @@ classify defects, and a tooling limitation is never an app bug.
    auto-lock window is 15 minutes, `AUTO_LOCK_MS`), and NOT to the language
    chooser (the LanguageFirstRunModal must stay gone forever).
 4. Then verify the lock survives a cold boot: force-stop, relaunch, the PIN lock
-   screen must appear, unlock with `258046`.
+   screen must appear, unlock with `258046` (or `369147` on `ar-tablet-light`,
+   since Step 9 reset its PIN via Forgot-PIN recovery).
 5. Verify every datum is intact: both accounts (`Test Wallet`, `Test Wallet 2`)
    with correct balances, the income `500000` (`QA income`), the expense `25000`
    (`قهوة أحمد` / `Ahmad coffee`), the transfer `10000`, the Food budget at
