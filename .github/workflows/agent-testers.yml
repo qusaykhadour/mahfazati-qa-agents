@@ -67,12 +67,15 @@ on:
         # Android-only run: the default is the OpenRouter free-tier vision model, and the
         # workflow env below passes this input straight through to ANTHROPIC_MODEL, so one
         # click can swap the model without editing the file.
-        # 2026-12-14: nvidia/nemotron-3.5-super-vl:free stopped working (it is no
-        # longer served on the free tier), so the default is the stable free vision
-        # model below: it reads screenshots and reasons in Arabic and English, and
-        # it is still on the free tier. Keep it vision-capable: the agents drive the
-        # emulator from screenshots, a text-only model cannot run this lab.
-        # Previous (retired, kept for one rollback): nvidia/nemotron-3.5-super-vl:free
+        # 2026-12-14: the previous default, nvidia/nemotron-3.5-super-vl:free, stopped
+        # working in this lab - its legs failed while the model still appears in the
+        # OpenRouter catalog and still advertises image input and tool calling, so the
+        # failure is upstream/runtime, not a removed id. The default is now the stable
+        # free vision model below: image input, tool calling, Arabic and English.
+        # Keep the default vision-capable AND tool-capable: the agents drive the
+        # emulator from screenshots through tools, a text-only model cannot run this lab.
+        # Previous default (still in the catalog on 2026-12-14, kept for one rollback):
+        # nvidia/nemotron-3.5-super-vl:free
         default: google/gemma-4-26b-a4b-it:free
       llm_base_url:
         description: "Optional: any Anthropic-compatible API instead of Claude (OpenRouter, DeepSeek, Kimi, GLM...), key in the LLM_API_KEY secret. Quality depends on how well the model reads screenshots and reasons: docs/cheaper-models.md"
@@ -122,8 +125,8 @@ env:
   ANTHROPIC_BASE_URL: ${{ inputs.llm_base_url || vars.LLM_BASE_URL || 'https://openrouter.ai/api' }}
   ANTHROPIC_AUTH_TOKEN: ${{ (inputs.llm_base_url || vars.LLM_BASE_URL) && secrets.LLM_API_KEY || secrets.OPENROUTER_API_KEY }}
   ANTHROPIC_MODEL: ${{ inputs.model }}
-  # Rollback model (vision-capable only), documented, not active: the one the
-  # default replaced on 2026-12-14 (no longer served on the free tier):
+  # Rollback model (vision-capable only), documented, not active: the previous
+  # default that this one replaced on 2026-12-14:
   # ANTHROPIC_MODEL_FALLBACK: nvidia/nemotron-3.5-super-vl:free
 
 jobs:
