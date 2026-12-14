@@ -186,24 +186,40 @@ case "${MAP:-none}" in
     ECR_ACTION_LOG="$PWD/results/$PERSONA/actions.tsv"
     export ECR_ACTION_LOG
     : > "$ECR_ACTION_LOG"
-    # Smart retry: the provider answers 503 overloaded_error when too many agents
-    # run at once (max-parallel: 2 in the workflow). Only retried when the error
-    # is a 503/overload AND the agent did no work yet (no action recorded):
-    # a retry never replays taps on the app.
-    TRIES=$(( ${AGENT_RETRIES:-0} + 1 )); ATTEMPT=1; WAIT=30
+    # Smart retry: two provider answers deserve another attempt, and ONLY while the
+    # agent has done no work yet (empty action log), so a retry never replays taps:
+    #   503 overloaded_error - too many agents at once (max-parallel: 3)
+    #   429 Too Many Requests - the free tier rate limit or daily quota (OpenRouter:
+    #       ~20 requests/minute, ~50/day) hit by this leg or by the parallel ones
+    # The wait is exponential (30s, 60s, 120s, capped at 300s) AND jittered: a
+    # random 0..AGENT_RETRY_JITTER extra seconds (default 15) on top of it, so the
+    # three parallel legs never wake up in the same second and re-hit the same
+    # quota together (a fixed delay turns 3 failed legs into 3 synchronized ones).
+    TRIES=$(( ${AGENT_RETRIES:-0} + 1 )); ATTEMPT=1; WAIT=30; JITTER_MAX=${AGENT_RETRY_JITTER:-15}
+    # 429 / "Too Many Requests" / any rate-limit wording, or 503 / overloaded. The
+    # digits are matched with explicit boundaries so a timestamp, a duration or a
+    # byte count in the log can never be mistaken for a rate-limit answer.
+    is_retryable() {
+      grep -qiE 'too many requests|rate.?limit|(^|[^0-9])429([^0-9]|$)' results/agent-errors.txt results/agent-output.json 2>/dev/null && return 0
+      grep -qiE 'overloaded_error|overloaded|(^|[^0-9])503([^0-9]|$)' results/agent-errors.txt results/agent-output.json 2>/dev/null
+    }
     while :; do
       PATH="$PWD/scripts/android/shim:$PATH" claude -p "Read $BRIEF and personas.json, then do the mission until the final report. PERSONA=$PERSONA PLATFORM=android APP_ID=$APP_ID. $SETTINGS Report anything that does not fit this screen (cut text, off-screen buttons, broken layout)." \
         --model "${MODEL:-sonnet}" --max-turns 400 --output-format json --tools "$AGENT_TOOLS" --allowedTools "$ALLOWED" \
         > results/agent-output.json 2> results/agent-errors.txt
       CODE=$?
       if [ "$CODE" -eq 0 ] || [ "$ATTEMPT" -ge "$TRIES" ]; then break; fi
-      if ! grep -qiE '503|overloaded_error|overloaded' results/agent-errors.txt results/agent-output.json 2>/dev/null; then break; fi
+      if ! is_retryable; then break; fi
       if [ -s ECR_ACTION_LOG ]; then
-        echo "503 overloaded_error after actions were taken: not retried (a retry would replay taps)"
+        echo "429 Too Many Requests / 503 overloaded_error after actions were taken: not retried (a retry would replay taps)"
         break
       fi
-      echo "503 overloaded_error (attempt $ATTEMPT/$TRIES): retrying in ${WAIT}s"
-      sleep "$WAIT"; WAIT=$(( WAIT * 2 )); ATTEMPT=$(( ATTEMPT + 1 ))
+      JITTER=$(( RANDOM % (JITTER_MAX + 1) ))
+      SLEEP=$(( WAIT + JITTER ))
+      echo "429 Too Many Requests / 503 overloaded_error (attempt $ATTEMPT/$TRIES): retrying in ${SLEEP}s (${WAIT}s backoff + ${JITTER}s jitter)"
+      sleep "$SLEEP"
+      WAIT=$(( WAIT * 2 )); [ "$WAIT" -gt 300 ] && WAIT=300
+      ATTEMPT=$(( ATTEMPT + 1 ))
     done
     python3 scripts/agent_status.py results/agent-output.json results/agent-errors.txt "$PERSONA" || true
     # A silent failure is the worst one: the job used to carry on and upload an empty

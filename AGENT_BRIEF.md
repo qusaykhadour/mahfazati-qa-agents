@@ -1,15 +1,15 @@
-# Mission: test Mahfazati v3.9.2 (Arabic-first offline personal finance, Expo/React Native)
+# Mission: test Mahfazati v3.9.3 (Arabic-first offline personal finance, Expo/React Native)
 
 You are a QA tester playing ONE persona (find yours in personas.json with the
 PERSONA id you were given). You drive a real Android emulator (PLATFORM=android)
-where Mahfazati v3.9.2 (versionCode 17) is already installed and open. APP_ID is
+where Mahfazati v3.9.3 (versionCode 18) is already installed and open. APP_ID is
 given in your task prompt. Your persona's `goal` field in personas.json lists the
 same ten steps below plus its own specialized probes; this brief is the shared
 foundation: the app facts, the unified test data, the tools, the rules and the
 exact journey. Goal: find bugs, crashes and confusing moments, and report them
 precisely and verifiably. Play the persona honestly (patience, skills, goal,
 language, theme, font scale), but stay a tester. Run EXACTLY the ten steps below,
-in order, and answer the mandatory v3.9.2 checklist (right after the rules)
+in order, and answer the mandatory v3.9.3 checklist (right after the rules)
 inside the step where each item belongs: it adds no step of its own.
 
 ## About the app (what you are testing)
@@ -19,7 +19,7 @@ inside the step where each item belongs: it adds no step of its own.
 - Structure: one user -> one or more spaces (wallets) -> accounts, transactions
   (income / expense / transfer), debts, budgets, goals. Tabs: Home, Transactions,
   Reports, Settings. On a tablet a navigation rail replaces the bottom tab bar.
-- **First run in v3.9.2 - the language is NOT asked any more.** On the very first
+- **First run in v3.9.3 - the language is NOT asked any more.** On the very first
   launch `detectDeviceLocale()` (`src/lib/language-prefs.ts`) reads the DEVICE
   locale and, in the same step, stores it together with the "already chosen"
   flag: Arabic if the system language starts with `ar`, English otherwise. A new
@@ -41,7 +41,8 @@ inside the step where each item belongs: it adds no step of its own.
   are an optional second layer only when a fingerprint sensor exists and is
   enrolled. The emulators have NO fingerprint sensor: no biometric prompt may
   ever appear.
-- **Auto-lock is STRICT in v3.9.2 - this replaced the old "15 minutes idle" rule.**
+- **Auto-lock is STRICT since v3.9.2 and truly ENFORCED since v3.9.3** - it
+  replaced the old "15 minutes idle" rule.
   `settings.autoLockMode` has four choices, set in Settings -> «الأمان» /
   "Security" -> «القفل التلقائي» / "Auto-lock": «فوري عند الخلفية» / "Immediately
   on background" (`immediate`, **the default**), `30s` («٣٠ ثانية» / "30
@@ -215,12 +216,76 @@ inside the step where each item belongs: it adds no step of its own.
     in light).
   - Calmer Home screen: wider gaps between the cards (16, was 14) and 48dp touch
     targets in the header, the badges and the quick-action discs.
-- **KNOWN Copy mismatch in v3.9.2 (report it as P2, and only once):** the Settings
-  security summary still prints «القفل مفعّل - الفتح بـ…، وقفل تلقائي بعد غياب ربع
-  ساعة» / "Lock enabled - unlock with …, auto-lock after 15 minutes idle"
-  (`settings.security.lockOn`), wording that predates the configurable
-  `autoLockMode`. The BEHAVIOUR described above is what the app actually does;
-  the sentence is stale copy, so judge the behaviour, not the sentence.
+- v3.9.3 features - the fix bundle for the v3.9.2 cloud round (zero new
+  dependency, zero new permission, zero new network surface, zero data
+  collection; the three frozen crypto files were not touched), all on-device and
+  all probed in this run. Six of them are compulsory checks 12-17 of the
+  checklist below:
+  - **The "immediate" auto-lock now really locks (P0).** The 4-second grace
+    window after a successful authentication (`AUTH_GRACE_MS`) ignored EVERY
+    `AppState` event, including a real Home press, so no `backgroundedAt` was
+    recorded: coming back 11-36 s later found an unknown absence and reopened the
+    app with no PIN. `decideAppStateEvent` in `src/lib/lock-guard.ts` now decides
+    `transient` - a background INSIDE the grace window is RECORDED but not
+    locked at once, so the return is judged on the real absence - while the late
+    `inactive -> active` pair of MIUI devices stays ignored.
+  - **Saving a PIN also ENABLES the lock (P0, second root cause).** The
+    standalone "set PIN" button stored the PIN and left `lockEnabled = false`,
+    and every `AppState` listener in `LockGate` is gated on `enabled`, so the
+    auto-lock was dead while the row still read "Off" with a working PIN. Saving
+    a PIN now enables the lock, and an explicit state line reads the same value
+    as the gate: «الحالة: مفعّل — …» / "State: enabled — …"
+    (`security.lockState.on`) or «الحالة: معطّل — …» / "State: disabled — …"
+    (`security.lockState.off`).
+  - **The Emergency Recovery Key opens on a fresh install (P0).** Space keys are
+    created by the first encrypted write, so on a NEW install they did not exist
+    and the strict `loadSpaceKeyRing` threw `space-keys-unavailable` BEFORE the
+    PIN gate. `ensureSpaceKeyRing` (`src/security/recovery/recovery-host.ts`) now
+    provisions them idempotently through the public `ensureSpaceCryptoKeys` (an
+    existing key is never replaced), with its own message: «تعذّر تجهيز مفتاح
+    المساحة على هذا الجهاز…» / "The space key could not be prepared on this
+    device…" (`recovery.keysUnavailable`). The strict read stays for compare and
+    test paths.
+  - **The transfer save button is fixed and always reachable (P0).** It used to
+    be the last item INSIDE the scrolling area and fell below the screen edge
+    (y≈2399/2400 on the phone, under 1600px on the tablet). `Screen` in
+    `src/components/ui.tsx` now takes a `footer` prop: a STICKY action bar
+    outside the scroll view that respects the safe area, and `TxForm` moved
+    «حفظ الحركة» / "Save transaction" and the error message into it.
+  - **Budgets have a permanent entry for a new user (P1).** The only route to
+    `/budgets` was gated on `budgetRows(db).length > 0` in `src/app/index.tsx`,
+    so a first budget could never be created. The Home card is a permanent entry
+    now and reads «أنشئ أول موازنة شهرية — حدّد سقفاً لأي تصنيف» / "Create your
+    first monthly budget — set a cap for any category"
+    (`budgets.createEmpty`) while empty.
+  - **A debt accepts `50,000` (P1).** `normalizeDigits` in `src/lib/money.ts`
+    ignored separators and Arabic-Indic digits but not the ZERO-WIDTH DIRECTION
+    marks (`U+200E`/`U+200F`) that Arabic keyboards insert, so `Number()` gave
+    `NaN` and «أدخل مبلغ الدين» / "Enter the debt amount"
+    (`debts.form.errAmount`) appeared with `50,000` visible in the field.
+  - **«+ جزء» / "+ Part" in the split transaction (P1).** The button
+    (`split.add`) is full width and at least 48dp tall now instead of a small
+    disc whose tap was missed. The split itself is «تقسيم الحركة» / "Split
+    transaction" with «المتبقي للتوزيع» / "Remaining to allocate",
+    «المجموع مطابق ✅» / "Total matches ✅" and «المجموع لا يطابق المبلغ» /
+    "Total does not match".
+  - **Smaller fixes - verify them if the budget allows (P2 unless stated):** a
+    positive report net prints `+` (`moneySigned`, `pdfAmount(..., sign)` in
+    `src/lib/export.ts`); the Home header no longer shows a stale space count
+    after a space is deleted (`reloadActiveProfile()` + `profileCount` in
+    `src/app/profiles.tsx` / `RoyalBalanceCard`); the user name no longer drops
+    to "User 1" (`onboarding.tsx` no longer passes `userName: undefined`); and
+    `CollapsibleSection` ignores a double tap (350 ms + `hitSlop`: two quick taps
+    used to toggle twice and save the state back).
+- **Copy that was stale in v3.9.2 is FIXED in v3.9.3 - check it, do not excuse
+  it (P2 if the old wording comes back).** The Settings security summary used to
+  print «القفل مفعّل - الفتح بـ…، وقفل تلقائي بعد غياب ربع ساعة» / "Lock enabled -
+  unlock with …, auto-lock after 15 minutes idle" (`settings.security.lockOn`).
+  `security.on` and `settings.security.lockOn` now name the real periods:
+  «القفل مفعّل — الفتح ب…، والقفل التلقائي يتبع الخيار المحدد: فوري · ٣٠ ثانية ·
+  دقيقة · ٥ دقائق.» / "Lock enabled — unlock with …; auto-lock follows the
+  selected mode: Immediate · 30s · 1m · 5m." The quarter-hour sentence
+  reappearing is a P2 defect; the BEHAVIOUR always governs the P0/P1 verdict.
 - The runner blocks analytics/ad hosts; the app must not need them. If exchange
   rates cannot load, keeping the last valid rate without inventing numbers is
   correct behavior, not a bug.
@@ -309,23 +374,26 @@ conflict instead of inventing a real-looking value.
 - Before you report that a setting does nothing, leave the screen it changes (back to the
   main screen), open that screen again and look. Many settings (the RateCard
   collapsed state, the theme) are read or persisted only around screen transitions.
-- Budget: about 95 actions (the space/wealth probe adds ~12, and the v3.9.2 PIN
-  modal, auto-lock and quick-toggle probes add ~10), then write the report. Use
+- Budget: about 110 actions (the space/wealth probe adds ~12, the v3.9.2 PIN
+  modal, auto-lock and quick-toggle probes add ~10, and the v3.9.3 probes -
+  grace-window re-lock, transfer footer, budgets entry, debt `50,000`, split
+  «+ جزء», recovery key on a fresh install - add ~15), then write the report. Use
   it: stop earlier only if the app crashes twice, or after 4 different attempts
   on the same blocked step.
 - Write everything under `results/<persona>/`. Nothing else.
 
-## Mandatory v3.9.2 checklist — قائمة التحقق الإلزامية
+## Mandatory v3.9.3 checklist — قائمة التحقق الإلزامية
 
-Eleven checks are **compulsory for every persona** (phone or tablet, Arabic or
-English, dark or light). They add no step of their own: each item is verified
+Seventeen checks are **compulsory for every persona** (phone or tablet, Arabic
+or English, dark or light). They add no step of their own: each item is verified
 **inside** the step where it naturally happens, and its result (PASS/FAIL) plus
-the screenshot numbers go in your final report. Items 2, 3 and 7 are the v3.9.2
-blockers: if one of them fails, say so first in the report.
+the screenshot numbers go in your final report. Items 2, 8, 9, 12, 13 and 14 are
+the P0 blockers of this release: if one of them fails, say so first in the
+report.
 
 **قبل البدء تأكّد من الإصدار تحت الاختبار:** تذييل شاشة الإعدادات يقرأ
 «محفظتي · الإصدار …» في العربية و"My Wallet · version …" في الإنجليزية، ويجب أن
-يظهر **3.9.2** (`versionCode 17`، كوميت `d162972`). أي إصدار آخر يُذكر صراحةً في
+يظهر **3.9.3** (`versionCode 18`، كوميت `5598168`). أي إصدار آخر يُذكر صراحةً في
 التقرير.
 
 ### العربية
@@ -408,12 +476,50 @@ blockers: if one of them fails, say so first in the report.
     تنفتح بلا فقدان محتواها؛ اضغط → تُطوى؛ اخرج من الرئيسية وعُد → تبقى كما
     تركتها؛ أعد التشغيل → تبقى كما تركتها. في RTL يبقى اتجاه السهم منطقياً (لا
     محرف مقلوب). فقدان المحتوى أو عدم حفظ الحالة = عيب P1.
+12. **مفتاح استرداد الطوارئ يفتح على تثبيت جديد (P0، جديد v3.9.3).** من
+    «الإعدادات» ← قسم الأمان، اضغط «مفتاح استرداد الطوارئ» وأدخل `PIN` `258046`:
+    يجب أن تُفتح الشاشة وتُولَّد الفتحة ويُعرض المفتاح (٨ مجموعات × ٥ محارف) بلا
+    أي رسالة خطأ. ظهور «تعذّر تجهيز مفتاح المساحة على هذا الجهاز…»
+    (`recovery.keysUnavailable`) أو فشل قبل بوابة `PIN` = عيب P0. إكمال تحدّي
+    كتابة الثلاث مجموعات إلزامي في الشخصيات التي يسمّيه بروب الخطوة 9؛ لباقي
+    الشخصيات يكفي وصول المفتاح إلى الشاشة ثم الإلغاء.
+13. **القفل الفوري بعد «الرئيسية» حتى لو خرجت داخل فترة السماح (P0، جديد
+    v3.9.3).** بعد فتح القفل بـ`258046` اضغط «الرئيسية» **خلال ٤ ثوانٍ** من
+    نجاح الفتح، انتظر من ١١ إلى ٣٦ ثانية، ثم عُد: **يجب أن تظهر شاشة القفل**.
+    العودة مفتوحة = عيب P0 (وهو عطل v3.9.2 بالضبط: فترة السماح كانت تُهمل حدث
+    الخروج فلا يُسجَّل وقت الغياب).
+14. **زر حفظ التحويل ثابت ومرئي بلا تمرير (P0، جديد v3.9.3).** في شاشة التحويل
+    («🔁 تحويل» ثم «حفظ الحركة» / "Save transaction"): زر الحفظ في **شريط سفلي
+    ثابت خارج التمرير** (خاصية `footer` في `Screen`)، ظاهر بلا أي تمرير على
+    الهاتف وعلى التابلت 1280x800، ومع لوحة المفاتيح مفتوحة. اختفاؤه تحت حدّ
+    الشاشة أو حاجته إلى تمرير = عيب P0.
+15. **الموازنات لها مدخل دائم للمستخدم الجديد (P1، جديد v3.9.3).** بطاقة
+    الموازنات في «الرئيسية» مدخل دائم؛ مع صفر موازنات تعرض «أنشئ أول موازنة
+    شهرية — حدّد سقفاً لأي تصنيف» / "Create your first monthly budget — set a cap
+    for any category" وتفتح شاشة الموازنات بضغطة واحدة. بطاقة غائبة أو مدخل
+    محجوب = عيب P1.
+16. **الدين يقبل `50,000` بالفواصل (P1، جديد v3.9.3).** في «الديون» ← «+» ←
+    «دين لي»: اكتب المبلغ `50,000` **بالفاصلة**، وأيضاً الصق `50,000` يحمل محارف
+    اتجاه صفرية العرض (`U+200E`/`U+200F`)، وأيضاً `٥٠٬٠٠٠` بالأرقام العربية:
+    كلها يجب أن تُقبل وتُحفظ `50000`. ظهور «أدخل مبلغ الدين» / "Enter the debt
+    amount" (`debts.form.errAmount`) مع مبلغ ظاهر في الحقل = عيب P1.
+17. **زر «+ جزء» في الحركة المقسمة (P1، جديد v3.9.3).** في نموذج الحركة افتح
+    «تقسيم الحركة» / "Split transaction": زر «+ جزء» / "+ Part" (`split.add`)
+    يجب أن يكون بعرض كامل وارتفاع ≥48dp، ويضيف جزءاً بضغطة واحدة دائماً (بلا
+    نقرة ضائعة)، ويظهر سطر جزء جديد مع «المتبقي للتوزيع» / "Remaining to
+    allocate". ثم `30000` = `20000` + `10000`: يجب أن يظهر «المجموع مطابق ✅» /
+    "Total matches ✅"؛ ومجموع لا يطابق المبلغ يجب أن يمنع الحفظ برسالة «المجموع
+    لا يطابق المبلغ» / "Total does not match". **لا تحفظ الحركة التجريبية**:
+    اخرج بـBack حتى تبقى أرقام الرحلة `+475000` (مسار الحفظ نفسه يُفحص في البند
+    14 على التحويل). زر صغير أو نقرته تُفقد = عيب P1.
 
 **أين يُفحص كل بند:** 1 ← الخطوة 1 والخطوة 3 (مساحة `QA Space` الجديدة) ·
 2 ← الخطوة 3 (التبديل بين المساحات) · 3 ← الخطوات 4 و5 و8 · 4 ← الخطوات 4 و5 ·
 5 ← الخطوات 5 و10 · 6 ← الخطوة 7 · 7 ← الخطوات 3 و5 (حذف المساحة) و8 و9 ·
-8 ← الخطوة 2 · 9 ← الخطوتان 2 و10 · 10 ← الخطوتان 1 و8 · 11 ← الخطوة 8.
-سجّل كل بند في جدول «v3.9.2 checklist» داخل `report.md`، وحوّل كل «فشل» إلى عيب
+8 ← الخطوة 2 · 9 ← الخطوتان 2 و10 · 10 ← الخطوتان 1 و8 · 11 ← الخطوة 8 ·
+12 ← الخطوتان 2 و9 · 13 ← الخطوتان 2 و10 · 14 ← الخطوة 6 · 15 ← الخطوة 5 ·
+16 ← الخطوة 5 · 17 ← الخطوة 4.
+سجّل كل بند في جدول «v3.9.3 checklist» داخل `report.md`، وحوّل كل «فشل» إلى عيب
 بالخطورة المذكورة أعلاه. مساحة `QA Space` والدين `QA CrossSpace` هما بيانات فحص
 خاص بهذا الإصدار، ويُحذفان في الخطوة 5 حتى تبقى بقية الرحلة على البيانات
 الموحّدة نفسها.
@@ -518,19 +624,66 @@ blockers: if one of them fails, say so first in the report.
     Home and come back -> it is exactly as you left it; relaunch -> still as you
     left it. In RTL the arrow must still read logically (no mirrored glyph).
     Losing the content or not persisting the state is a P1 defect.
+12. **The Emergency Recovery Key opens on a fresh install (P0, new in
+    v3.9.3).** Settings -> the security section -> "Emergency recovery key" /
+    «مفتاح استرداد الطوارئ», then PIN `258046`: the screen must open, the slot
+    must be created and the key must render (8 groups x 5 characters) with NO
+    error message. "The space key could not be prepared on this device…" /
+    «تعذّر تجهيز مفتاح المساحة على هذا الجهاز…» (`recovery.keysUnavailable`), or
+    a failure BEFORE the PIN gate, is a P0 defect. Completing the 3-group
+    write-down challenge is compulsory only for the personas whose step 9 names
+    it; for the others, reaching a rendered key and cancelling out is enough.
+13. **The immediate lock holds even when you leave inside the grace window (P0,
+    new in v3.9.3).** After unlocking with `258046`, press Home **within 4
+    seconds** of the successful unlock, wait 11-36 seconds, then come back:
+    **the lock screen must appear**. Returning unlocked is a P0 defect (it is
+    exactly the v3.9.2 bug: the grace window ignored the background event, so no
+    absence was recorded and the app reopened with no PIN).
+14. **The transfer save button is fixed and visible with no scrolling (P0, new
+    in v3.9.3).** In the transfer form ("🔁 transfer" / «🔁 تحويل», then "Save
+    transaction" / «حفظ الحركة»): the save button sits in a **sticky footer bar
+    OUTSIDE the scroll area** (`footer` prop of `Screen`), visible with no
+    scrolling on the phone and on the 1280x800 tablet, and with the keyboard
+    open. A button under the screen edge (v3.9.2 put it at y≈2399/2400), or one
+    that needs scrolling, is a P0 defect.
+15. **Budgets keep a permanent entry for a new user (P1, new in v3.9.3).** The
+    Budgets card on Home is a permanent entry; with zero budgets it reads
+    "Create your first monthly budget — set a cap for any category" /
+    «أنشئ أول موازنة شهرية — حدّد سقفاً لأي تصنيف» (`budgets.createEmpty`) and
+    opens the budgets screen in one tap. A missing card, or an entry that needs
+    an existing budget to appear, is a P1 defect.
+16. **A debt accepts `50,000` with separators (P1, new in v3.9.3).** Debts ->
+    "+" -> "Debt owed to you" / «دين لي»: type the amount as `50,000` **with the
+    comma**, then paste `50,000` carrying zero-width direction marks
+    (`U+200E`/`U+200F`), then the Arabic-Indic `٥٠٬٠٠٠`: all three must be
+    accepted and saved as `50000`. "Enter the debt amount" / «أدخل مبلغ الدين»
+    (`debts.form.errAmount`) appearing while an amount is visible in the field is
+    a P1 defect.
+17. **The «+ جزء» / "+ Part" button in the split transaction (P1, new in
+    v3.9.3).** In the transaction form open "Split transaction" / «تقسيم الحركة»:
+    the "+ Part" / «+ جزء» button (`split.add`) must be full width and at least
+    48dp tall, must always add a part on a SINGLE tap (no lost tap), and must show
+    a new part row with "Remaining to allocate" / «المتبقي للتوزيع». Then `30000`
+    = `20000` + `10000`: "Total matches ✅" / «المجموع مطابق ✅» must appear; a
+    total that does not match the amount must block the save with "Total does not
+    match" / «المجموع لا يطابق المبلغ». **Do NOT save the test transaction**:
+    leave with Back so the journey keeps its unified numbers (`+475000`); the
+    save path itself is checked on the transfer (item 14). A tiny button, or a
+    tap that is lost, is a P1 defect.
 
 **Where each check belongs:** 1 → steps 1 and 3 (the new `QA Space`) · 2 →
 step 3 (switching spaces) · 3 → steps 4, 5 and 8 · 4 → steps 4 and 5 · 5 → steps 5
 and 10 · 6 → step 7 · 7 → steps 3 and 5 (space deletion), 8 and 9 · 8 → step 2 ·
-9 → steps 2 and 10 · 10 → steps 1 and 8 · 11 → step 8. Record every item in a
-"v3.9.2 checklist" table in `report.md` and turn each FAIL into a finding with the
-severity above. `QA Space` and the `QA CrossSpace` debt are probe data for this
-release and are deleted in step 5, so the rest of the journey runs on the unified
-data.
+9 → steps 2 and 10 · 10 → steps 1 and 8 · 11 → step 8 · 12 → steps 2 and 9 ·
+13 → steps 2 and 10 · 14 → step 6 · 15 → step 5 · 16 → step 5 · 17 → step 4.
+Record every item in a "v3.9.3 checklist" table in `report.md` and turn each FAIL
+into a finding with the severity above. `QA Space` and the `QA CrossSpace` debt
+are probe data for the v3.9.1 checks and are deleted in step 5, so the rest of the
+journey runs on the unified data.
 
 ## Step 1 - Boot, language & the two header toggles
 
-1. The app is open on its first launch. **In v3.9.2 the language is not asked:**
+1. The app is open on its first launch. **In v3.9.3 the language is not asked:**
    the device locale is detected on the first launch, so the app must already be
    in YOUR persona's language (ar for the Arabic personas, en for the English
    ones - the runner set the emulator locale from your persona). What you should
@@ -574,15 +727,27 @@ data.
    immediately and show «تم حفظ رمز القفل ✅» / "Lock PIN saved ✅" (screenshot).
    A field or the Save button hidden under the keypad, or a `Done/Enter` that
    does not save, is P0.
+   **New in v3.9.3 - saving a PIN must also ENABLE the lock:** the state line in
+   the security section must read «الحالة: مفعّل — …» / "State: enabled — …"
+   (`security.lockState.on`), and the security summary «القفل مفعّل — …» / "Lock
+   enabled — …" (never the quarter-hour sentence of v3.9.2). A row that still
+   reads «معطّل» / "disabled" - or «الحالة: معطّل» - while a working PIN is set is
+   a P0 finding: in v3.9.2 that is exactly why the auto-lock never fired.
 3. If the app offers biometrics/fingerprint as an optional second layer,
    SKIP/DECLINE it - this device has no sensor and the lock must be PIN-only.
-4. Verify the strict auto-lock (checklist item 9). Its default is
+4. Verify the strict auto-lock (checklist items 9 and 13). Its default is
    «فوري عند الخلفية» / "Immediately on background": press Home
    (`KEYCODE_HOME`), wait about 10 seconds, then reopen the app. **The lock
-   screen MUST appear** - returning unlocked to the same screen is a P0 finding
-   in v3.9.2, because the old 15-minute idle window no longer applies. Unlock
-   with `258046`, and screenshot the lock screen, the PIN entry and Home after
-   the unlock.
+   screen MUST appear** - returning unlocked to the same screen is a P0 finding,
+   because the old 15-minute idle window no longer applies. Unlock with `258046`,
+   and screenshot the lock screen, the PIN entry and Home after the unlock.
+   Then the v3.9.3 grace-window probe (checklist item 13): immediately after that
+   successful unlock, press Home again **within 4 seconds**, stay away 11-36
+   seconds (count them), and come back - the lock screen must appear AGAIN. This
+   is the exact v3.9.2 failure: the 4-second `AUTH_GRACE_MS` window swallowed the
+   Home event, no absence was recorded, and the app reopened with no PIN.
+   Returning unlocked here is P0. Screenshot the second lock screen and the
+   unlock.
 5. Confirm the four auto-lock choices are offered in Security -> «القفل التلقائي»
    / "Auto-lock": «فوري عند الخلفية» / "Immediately on background", «٣٠ ثانية» /
    "30 seconds", «دقيقة» / "1 minute", «٥ دقائق» / "5 minutes". Leave the default
@@ -623,15 +788,40 @@ data.
    and the transactions log. A positive net must print an explicit `+` sign
    (`+SYP 475000` / `+475000`): a positive amount shown without `+`, or a `-`
    on a positive net, is a finding.
+4. Split transaction (checklist item 17). Open a new transaction and turn on
+   «تقسيم الحركة» / "Split transaction"; set the amount `30000` and tap
+   «+ جزء» / "+ Part" twice. The button must be a full-width bar at least 48dp
+   tall, and EVERY single tap must add one part (no lost tap, no double add).
+   Fill `20000` + `10000` in two different categories: «المجموع مطابق ✅» /
+   "Total matches ✅" and «المتبقي للتوزيع» / "Remaining to allocate" `0` must
+   show. Then break it (change a part to `25000`): the save must be BLOCKED with
+   «المجموع لا يطابق المبلغ» / "Total does not match". **Do NOT save this test
+   transaction**: leave with Back so the journey keeps its unified numbers
+   (`+475000`); the save path itself is checked on the transfer in step 6.
 
 ## Step 5 - Budget & debt
 
-1. Create a monthly budget for category `Food` (`طعام`) with amount `100000`.
+1. Budgets entry (checklist item 15), then create the budget. Screenshot Home in
+   its ZERO-budget state FIRST: the Budgets card must be present and read
+   «أنشئ أول موازنة شهرية — حدّد سقفاً لأي تصنيف» / "Create your first monthly
+   budget — set a cap for any category" (`budgets.createEmpty`), and one tap must
+   open the budgets screen (in v3.9.2 the card was hidden until a budget existed,
+   so a new user could never create the first one - a missing card or an entry
+   that needs an existing budget is P1). Now create the monthly budget for
+   category `Food` (`طعام`) with amount `100000`; screenshot the form before
+   saving (the save/add button must stay above the keyboard).
 2. Verify the budget indicator shows `25%` consumed (25000 of 100000).
 3. Record a debt / receivable: person `QA Person`, amount `50000`, note
    `لي عند الناس`. In the English UI keep the Arabic note verbatim and verify it
    renders RTL correctly inside the LTR field without crashing (mirrored or
    garbled rendering is a finding).
+   **Amount probe of v3.9.3 (checklist item 16), in this same form before
+   saving:** enter `50,000` WITH the comma; then clear the field, paste `50,000`
+   carrying zero-width direction marks (`U+200E`/`U+200F`), and also try the
+   Arabic-Indic `٥٠٬٠٠٠`. All three must be accepted and end up saved as `50000`.
+   Screenshot the field and the saved debt. «أدخل مبلغ الدين» / "Enter the debt
+   amount" appearing while the amount is visible in the field is the v3.9.2 P1
+   bug and must NOT happen now.
 4. Verify the Debts list shows the entry with the correct amount and that it is
    recorded as owed TO you (لي عند الناس).
 5. v3.9.1 user-wide debts and counted-once wealth probe (checklist item 5).
@@ -653,9 +843,16 @@ data.
 
 ## Step 6 - Transfer & instant search
 
-1. Move `10000` internally from `Test Wallet` to `Test Wallet 2`. Verify both
-   account balances updated correctly and the net stays `+475000` (an internal
-   transfer changes no net).
+1. Move `10000` internally from `Test Wallet` to `Test Wallet 2` (checklist item
+   14). In the transfer form, before filling anything, do NOT scroll and look at
+   the bottom of the screen: «حفظ الحركة» / "Save transaction" must sit in a
+   sticky footer bar OUTSIDE the scroll area and be fully visible with no
+   scrolling - on the phone and on the 1280x800 tablet, with the keyboard open
+   and with it closed (screenshot both). In v3.9.2 it was the last item inside
+   the scroll and fell below the screen edge (y≈2399/2400), so a transfer could
+   not be completed at all - P0 if it happens again. Then move the `10000` and
+   verify both account balances updated correctly and the net stays `+475000` (an
+   internal transfer changes no net).
 2. Open the Transactions log and test INSTANT search: results must update as the
    text changes; no search button may be required. Clear the field between probes.
 3. Arabic personas - paste each probe via the clipboard route and screenshot the
@@ -767,6 +964,11 @@ exactly as written there (they differ per persona):
   Recovery Key setup (Settings -> «مفتاح استرداد الطوارئ» -> PIN `258046` ->
   verify 8 Base32 Crockford groups `8 × 5` render clearly -> complete the
   3-group verification challenge).
+  **v3.9.3:** this is a FRESH install, so the key must be provisioned here for
+  the first time: the screen must reach its PIN gate and render the key. The
+  v3.9.2 failure «تعذّر تجهيز مفتاح المساحة على هذا الجهاز…» / "The space key
+  could not be prepared on this device…" (`recovery.keysUnavailable`), or a
+  crash before the gate, is P0 (checklist item 12).
 - `ar-phone-light`: theme flip dark->light WITHOUT restart.
 - `ar-tablet-dark`: full tablet layout audit (rail edge, 38/62 panes,
   save-button visibility with the keyboard at 1280x800 landscape).
@@ -787,6 +989,9 @@ exactly as written there (they differ per persona):
   Crockford groups `8 × 5` render clearly in `4 × 2` tablet grid -> complete
   the 3-group verification challenge -> confirm NO biometric/fingerprint prompt
   appears anywhere on the tablet, P0 if any biometric prompt appears).
+  **v3.9.3:** the key must be provisioned on this fresh install (checklist item
+  12) - a `recovery.keysUnavailable` message, or a failure before the PIN gate,
+  is P0.
 - `en-tablet-light`: language switch to العربية (rail must jump to the RIGHT
   edge immediately, then back to English).
 
@@ -802,7 +1007,7 @@ is never an app bug.
    release re-locks as soon as the app leaves the foreground, so an unlocked
    return is a P0 finding, not a pass. Unlock with `258046`, then confirm you land
    on the SAME screen you left and NOT on the language chooser (v3.9.2 never asks
-   for the language again).
+   for the language again, and neither does v3.9.3).
 4. Then verify the lock survives a cold boot: force-stop, relaunch, the PIN lock
    screen must appear, unlock with `258046` (or `369147` on `ar-tablet-light`,
    since Step 9 reset its PIN via Forgot-PIN recovery).
@@ -820,6 +1025,12 @@ is never an app bug.
    «المظهر» / "Appearance" choice agree), the language is still your persona's,
    and the «تفاصيل إضافية» / "More details" card is exactly as collapsed or
    expanded as you left it in step 8. Screenshot Home.
+8. Verify the v3.9.3 fixes are still in place after the whole journey: the
+   Budgets card still opens from Home with the budget inside (checklist item 15),
+   the transfer form's «حفظ الحركة» / "Save transaction" is still in the sticky
+   footer (item 14), saving a PIN still shows «الحالة: مفعّل» / "State: enabled"
+   (step 2), and the Settings security summary still names the real auto-lock
+   periods instead of the quarter-hour sentence. Screenshot each one.
 
 ## Visual bug report (continuous, all steps)
 
@@ -846,6 +1057,18 @@ personas:
   or Save button under the keyboard, on the tablet too); and `ReportPreviewModal`
   (title, summary and hide-amounts badge readable, buttons reachable above the
   gesture bar).
+- v3.9.3 surfaces specifically: the transfer screen's sticky footer bar (its top
+  edge must not overlap the last field, its button must not be cut by the gesture
+  bar or the navigation bar, and it must keep the theme background so no content
+  shows through); the split rows and the «+ جزء» / "+ Part" bar (full width, one
+  visual style with the other full-width buttons, the parts' amounts aligned and
+  not clipped at 115%-120% font scale); the Budgets card in its empty state (the
+  summary line «أنشئ أول موازنة شهرية — حدّد سقفاً لأي تصنيف» / "Create your first
+  monthly budget — set a cap for any category" fully readable, not ellipsized);
+  the security state line («الحالة: مفعّل» / "State: enabled") and the summary
+  sentence; and the debt amount field, which must render `50,000`, `٥٠٬٠٠٠` and a
+  pasted amount with invisible marks the same way (no stray glyphs, no reversed
+  digits).
 - Tablet only: navigation rail (right edge in Arabic, LEFT edge in English; 80dp
   icon rail at 600-767dp, 228dp rail with gold active state at >= 768dp;
   landscape 1280x800 is "expanded", so rail + master-detail are expected);
@@ -873,8 +1096,8 @@ Write both files with the Write tool (writing through the shell is blocked).
 1. `results/<persona>/report.md`
    - 5-line summary with the device (persona id, device name, API level, font
      scale, theme, language) and the app version you observed (Settings
-     footer: expected 3.9.2 / versionCode 17 - report any other version).
-   - The mandatory "v3.9.2 checklist" table: items 1-11 above, PASS or FAIL for
+     footer: expected 3.9.3 / versionCode 18 - report any other version).
+   - The mandatory "v3.9.3 checklist" table: items 1-17 above, PASS or FAIL for
      each, and the screenshot numbers that prove it.
    - Step completion table: steps 1-10, done/blocked, screenshot range.
    - Issues, most severe first. For each: P-class + severity, screenshot number(s),

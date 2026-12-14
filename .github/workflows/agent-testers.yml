@@ -67,8 +67,13 @@ on:
         # Android-only run: the default is the OpenRouter free-tier vision model, and the
         # workflow env below passes this input straight through to ANTHROPIC_MODEL, so one
         # click can swap the model without editing the file.
-        # Fallback (vision-capable only): google/gemma-4-26b-a4b-it:free
-        default: nvidia/nemotron-3.5-super-vl:free
+        # 2026-12-14: nvidia/nemotron-3.5-super-vl:free stopped working (it is no
+        # longer served on the free tier), so the default is the stable free vision
+        # model below: it reads screenshots and reasons in Arabic and English, and
+        # it is still on the free tier. Keep it vision-capable: the agents drive the
+        # emulator from screenshots, a text-only model cannot run this lab.
+        # Previous (retired, kept for one rollback): nvidia/nemotron-3.5-super-vl:free
+        default: google/gemma-4-26b-a4b-it:free
       llm_base_url:
         description: "Optional: any Anthropic-compatible API instead of Claude (OpenRouter, DeepSeek, Kimi, GLM...), key in the LLM_API_KEY secret. Quality depends on how well the model reads screenshots and reasons: docs/cheaper-models.md"
         default: ""
@@ -117,8 +122,9 @@ env:
   ANTHROPIC_BASE_URL: ${{ inputs.llm_base_url || vars.LLM_BASE_URL || 'https://openrouter.ai/api' }}
   ANTHROPIC_AUTH_TOKEN: ${{ (inputs.llm_base_url || vars.LLM_BASE_URL) && secrets.LLM_API_KEY || secrets.OPENROUTER_API_KEY }}
   ANTHROPIC_MODEL: ${{ inputs.model }}
-  # Fallback model (vision-capable only), documented, not active:
-  # ANTHROPIC_MODEL_FALLBACK: google/gemma-4-26b-a4b-it:free
+  # Rollback model (vision-capable only), documented, not active: the one the
+  # default replaced on 2026-12-14 (no longer served on the free tier):
+  # ANTHROPIC_MODEL_FALLBACK: nvidia/nemotron-3.5-super-vl:free
 
 jobs:
   plan:
