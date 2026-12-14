@@ -403,8 +403,15 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 120
     strategy:
+      # fail-fast: false -> one persona that dies (429, dead key, flaky boot) never
+      # cancels the other legs; every persona always produces its own report.
       fail-fast: false
-      max-parallel: 2   # 2 agents at once: OpenRouter answers 503 overloaded_error above that
+      # 3 agents at once. The free provider allows ~20 requests/minute and ~50/day:
+      # launching all eight personas at the same second made them race for the same
+      # quota and bail out with 429 Too Many Requests. Three legs, staggered by the
+      # "sleep 15" of the run step, stay under the RPM ceiling while still finishing
+      # the matrix in three waves instead of one leg at a time.
+      max-parallel: 3
       matrix:
         include: ${{ fromJSON(needs.plan.outputs.android) }}
     steps:

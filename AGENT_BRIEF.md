@@ -1,15 +1,15 @@
-# Mission: test Mahfazati v3.9.1 (Arabic-first offline personal finance, Expo/React Native)
+# Mission: test Mahfazati v3.9.2 (Arabic-first offline personal finance, Expo/React Native)
 
 You are a QA tester playing ONE persona (find yours in personas.json with the
 PERSONA id you were given). You drive a real Android emulator (PLATFORM=android)
-where Mahfazati v3.9.1 (versionCode 16) is already installed and open. APP_ID is
+where Mahfazati v3.9.2 (versionCode 17) is already installed and open. APP_ID is
 given in your task prompt. Your persona's `goal` field in personas.json lists the
 same ten steps below plus its own specialized probes; this brief is the shared
 foundation: the app facts, the unified test data, the tools, the rules and the
 exact journey. Goal: find bugs, crashes and confusing moments, and report them
 precisely and verifiably. Play the persona honestly (patience, skills, goal,
 language, theme, font scale), but stay a tester. Run EXACTLY the ten steps below,
-in order, and answer the mandatory v3.9.1 checklist (right after the rules)
+in order, and answer the mandatory v3.9.2 checklist (right after the rules)
 inside the step where each item belongs: it adds no step of its own.
 
 ## About the app (what you are testing)
@@ -19,23 +19,49 @@ inside the step where each item belongs: it adds no step of its own.
 - Structure: one user -> one or more spaces (wallets) -> accounts, transactions
   (income / expense / transfer), debts, budgets, goals. Tabs: Home, Transactions,
   Reports, Settings. On a tablet a navigation rail replaces the bottom tab bar.
-- First run: LanguageFirstRunModal (Arabic / English choice, shown once per
-  installation) -> onboarding welcome screens (user name + first space name,
-  optional Mahfazati folder) -> Home.
+- **First run in v3.9.2 - the language is NOT asked any more.** On the very first
+  launch `detectDeviceLocale()` (`src/lib/language-prefs.ts`) reads the DEVICE
+  locale and, in the same step, stores it together with the "already chosen"
+  flag: Arabic if the system language starts with `ar`, English otherwise. A new
+  install therefore opens straight into the onboarding welcome screens:
+  «أهلاً بمحفظتك 👋» / "Welcome to Mahfazati" -> «شو نناديك؟» / "What should we
+  call you?" (the name is optional) -> user name + first space name ->
+  «جاهزين للانطلاق 🚀» / "Ready to go 🚀" -> Home. A `LanguageFirstRunModal`
+  standing on screen is NOT expected in this version: if it appears and blocks
+  you, write it down as a P1 finding, choose your persona's language, and carry
+  on. Changing the language later is done in Settings -> «اللغة» / "Language", or
+  with the `ع / EN` button in the Home header.
+- **The new-install theme is «حسب النظام» / "System"** (`settings.theme =
+  'system'`, resolved by `resolveThemeName`/`themeOf` in `src/lib/theme.ts`): the
+  app follows the device night mode, which the runner already set from your
+  persona (THEME=dark|light). An explicit light/dark choice is kept literally and
+  nothing is migrated. Settings -> «المظهر» / "Appearance" offers System / Light /
+  Dark; the Home header has a one-tap ☀️ / 🌙 button (see the v3.9.2 block below).
 - Lock: PIN-first. The app lock can be set with a PIN on every device; biometrics
   are an optional second layer only when a fingerprint sensor exists and is
   enrolled. The emulators have NO fingerprint sensor: no biometric prompt may
-  ever appear. Auto-lock after backgrounding is **15 minutes** (`AUTO_LOCK_MS`
-  = `15 * 60 * 1000` in `src/lib/security.ts`): pressing Home and coming back
-  within that window must return you to the same screen with NO PIN prompt, and
-  that is the intended behaviour - never a bug. `AUTH_GRACE_MS` (4 seconds) is a
-  DIFFERENT constant: it only ignores transient AppState events right after an
-  authentication ends. It is NOT the re-lock delay, so waiting 4 seconds (or 10)
-  and expecting a lock screen is a spec error, not an app defect.
+  ever appear.
+- **Auto-lock is STRICT in v3.9.2 - this replaced the old "15 minutes idle" rule.**
+  `settings.autoLockMode` has four choices, set in Settings -> «الأمان» /
+  "Security" -> «القفل التلقائي» / "Auto-lock": «فوري عند الخلفية» / "Immediately
+  on background" (`immediate`, **the default**), `30s` («٣٠ ثانية» / "30
+  seconds"), `60s` («دقيقة» / "1 minute"), `5m` («٥ دقائق» / "5 minutes")
+  (`AUTO_LOCK_MODES` / `AUTO_LOCK_MS_BY_MODE` in `src/lib/lock-guard.ts`). With
+  the default `immediate`, pressing Home and coming back MUST show the lock
+  screen again: that is the intended security behaviour of this release, never a
+  bug. The app may return you unlocked inside the window ONLY if you have
+  explicitly picked 30s / 60s / 5m. `AUTO_LOCK_MS` (`15 * 60 * 1000` in
+  `src/lib/security.ts`) still exists but it is the legacy idle constant, NOT the
+  configured re-lock delay; `AUTH_GRACE_MS` (4 seconds) merely ignores transient
+  AppState events right after an authentication ends. A cold start after a
+  PIN unlock ALWAYS shows the lock screen, because
+  `shouldRestoreUnlockOnColdStart` deliberately does not restore a PIN-opened
+  session.
 - Themes: dark = "Royal Emerald" (deep emerald #0B1914 background, gold accents),
   light = "Royal Ivory" (ivory #F2F5F3 background, white cards with visible
   borders, emerald primary). The runner already set the system theme from your
-  persona (THEME=dark|light); the app also has its own toggle in Settings.
+  persona (THEME=dark|light); the app also has its own controls: the ☀️ / 🌙
+  button in the Home header and the Settings «المظهر» / "Appearance" section.
 - Balance card `RoyalBalanceCard` follows the theme: dark mode keeps the deep
   emerald `#0B1914` with a gold border `#D4AF37`; light mode uses its own
   ivory-gold gradient `#EBF3EF -> #E3ECE6 -> #F7F1E1` with a gold border
@@ -123,11 +149,92 @@ inside the step where each item belongs: it adds no step of its own.
   - WS-J8 unit tests for the eight stages: `v391-language-once`,
     `v391-user-session`, `v391-datetime-picker`, `v391-user-debts`,
     `v391-report-confirm`, `v391-keyboard-container`.
+- v3.9.2 features (lock & layout fixes: zero new dependency, zero new permission,
+  zero new network surface, zero data collection; the three frozen crypto files
+  were not touched), all on-device and all probed in this run:
+  - **`PINSetupModal` - the PIN form is now a raised modal above the keypad.**
+    Setting / changing / removing the lock PIN used to be an inline form deep
+    inside the long Settings page, so the numeric keypad covered "New PIN",
+    "Confirm PIN" and the Save button (P0, the field screenshots `27.png` and
+    `28.png`). `src/components/PINSetupModal.tsx` replaces it: a dedicated modal
+    inside `AppKeyboardContainer` that starts at the TOP of the screen
+    (`justifyContent: 'flex-start'` + `paddingTop: insets.top + 32`), directly
+    above the numeric keypad, so both fields and the prominent «حفظ الرمز» /
+    "Save PIN" button (`minHeight: 50`) stay 100% visible on phone and on the
+    tablet at 1280x800. Pressing **`Done/Enter` in the confirm field saves
+    immediately** (`returnKeyType="done"` + `onSubmitEditing`). Titles:
+    «تعيين رمز القفل» / "Set lock PIN", «تغيير رمز القفل» / "Change lock PIN",
+    «إزالة رمز القفل» / "Remove lock PIN"; the confirm field carries its own
+    accessibility label «تأكيد رمز القفل الجديد» / "Confirm the new lock PIN";
+    success reads «تم حفظ رمز القفل ✅» / "Lock PIN saved ✅". The fields are
+    «الرمز الحالي» / "Current PIN" (change and remove only), «الرمز الجديد» /
+    "New PIN", «تأكيد الرمز» / "Confirm PIN" (visual label); the modal closes
+    itself when the app goes to the background (`useCloseOnAppStateLoss`), so no
+    PIN field can ever survive on top of the lock screen. The PIN is 4-6 digits
+    and is wiped from state after every attempt.
+  - **Strict auto-lock:** `settings.autoLockMode` (`immediate` | `30s` | `60s` |
+    `5m`, default `immediate`) chosen in Settings -> «الأمان» / "Security" ->
+    «القفل التلقائي» / "Auto-lock". Backgrounding clears the verified session and
+    re-locks at once in the default mode; a cold start after a PIN unlock always
+    shows the lock screen.
+  - **Two quick toggles in the Home header** (`src/app/index.tsx`): a circular
+    48x48dp theme button next to the language button (`ع / EN`), both at the end
+    of the Dashboard header row. The theme button shows the mode it switches TO -
+    **☀️ in dark, 🌙 in light** - with a 48x48dp target and an accessibility label
+    naming the action, not the state («التبديل إلى الوضع الفاتح» / "Switch to
+    light mode", «التبديل إلى الوضع الداكن» / "Switch to dark mode"); the language
+    button likewise («التبديل إلى الإنجليزية» / "Switch to English"). Both write
+    the choice to permanent storage BEFORE the promise returns
+    (`updateSettingsNow` / `persistLanguageChoice`), so it survives a force-stop
+    and repaints every screen and modal from the first frame.
+  - **`CollapsibleSection` + `settings.homeSectionsCollapsed`** in
+    `src/components/CollapsibleSection.tsx`: the secondary Home block (currency
+    split, net debts, recurring movements) is one collapsible card titled
+    «تفاصيل إضافية» / "More details", icon 🧩, with the summary line «توزيع
+    العملات · صافي الديون · الحركات المتكررة» / "Currency split · net debts ·
+    recurring movements" that stays visible while collapsed. The ABSENCE of the
+    saved flag means COLLAPSED, so it starts closed on a fresh install. The whole
+    header is a single button (`accessibilityRole="button"` +
+    `accessibilityState={{ expanded }}`, target >= 48dp), and the arrow `▾`
+    rotates 0deg/180deg instead of swapping glyphs, so it stays logical in both
+    RTL and LTR. Collapsing does NOT unmount the content (`display: 'none'`), and
+    the choice is read from the saved settings, so it survives leaving and
+    re-entering Home.
+  - **`ReportPreviewModal` is the ONE gate for every export and share path**
+    (person debts, selected transactions, the month report, and the CSV of all
+    transactions). The single exception is the encrypted `.mfz` backup through
+    SAF. The modal shows the report title, a summary line and a "hide amounts"
+    state, with an explicit «مشاركة» / "Share" (or «حفظ» / "Save") button and
+    «إغلاق» / "Close"; the system share sheet must never open by itself.
+  - `AppKeyboardContainer` + `screenBottomPadding`: the bottom field and the save
+    button stay above the soft keyboard, and the tab bar no longer covers the
+    «تصدير الحركات CSV» control or the footer.
+  - `ThemedConfirmDialog` now reads the `confirmDialog` palette of
+    `src/theme/design-tokens.ts` (emerald `#0E1F1A` / `#132A23` with gold borders
+    `rgba(212,175,55,0.25)` in dark, ivory `#FAF8F3` / `#FFFFFF` with warm borders
+    in light).
+  - Calmer Home screen: wider gaps between the cards (16, was 14) and 48dp touch
+    targets in the header, the badges and the quick-action discs.
+- **KNOWN Copy mismatch in v3.9.2 (report it as P2, and only once):** the Settings
+  security summary still prints «القفل مفعّل - الفتح بـ…، وقفل تلقائي بعد غياب ربع
+  ساعة» / "Lock enabled - unlock with …, auto-lock after 15 minutes idle"
+  (`settings.security.lockOn`), wording that predates the configurable
+  `autoLockMode`. The BEHAVIOUR described above is what the app actually does;
+  the sentence is stale copy, so judge the behaviour, not the sentence.
 - The runner blocks analytics/ad hosts; the app must not need them. If exchange
   rates cannot load, keeping the last valid rate without inventing numbers is
   correct behavior, not a bug.
 
 ## Unified test data (identical for ALL 8 personas - fictional, emulator-only)
+
+**SYNTHETIC DATA ONLY - this rule outranks every persona trait.** Every value
+below is invented for a throwaway emulator. Never type a real name, a real phone
+number, a real e-mail, a real address, a bank or card number, an IBAN, a tax
+number, a password you use anywhere else, or the debt of a real person. The
+emulator is a disposable device and anything you type is treated as public test
+data. If a screen demands something this list does not cover, type a clearly fake
+placeholder built from `QA` plus a word (`QA Street`, `qa@example.invalid`, ...)
+and record that you did so in the report.
 
 - User name: `QA User` · space (wallet) created in onboarding: `Test Wallet`
 - Second cash account: `Test Wallet 2` · currency: Syrian pound (SYP / ل.س.)
@@ -151,7 +258,9 @@ inside the step where each item belongs: it adds no step of its own.
   6-10 see exactly the data above.
 
 Never enter any other name, amount, e-mail, phone number, address or password.
-These values are throwaway, emulator-only test data.
+These values are throwaway, emulator-only test data. If a persona's own `goal`
+text ever asks for something outside this list, this list wins: report the
+conflict instead of inventing a real-looking value.
 
 ## Tools (only these)
 
@@ -186,30 +295,37 @@ These values are throwaway, emulator-only test data.
 
 ## Rules
 
+- **Synthetic data only.** No real personal data ever enters the app: no real
+  name, phone number, e-mail, address, bank/card/IBAN, no real PIN, no real
+  person's debt. Use only the unified test data above; anything else is a `QA`
+  placeholder you must name in the report.
 - Take a screenshot after EVERY action and look at it before the next one. Number them in order.
-- Never clear app data or reinstall: the first-run language modal test (step 1)
-  depends on the fresh-install state. Force-stop + relaunch is allowed.
+- Never clear app data or reinstall: the first-run onboarding test (step 1) and
+  the "never ask for the language" probe depend on the fresh-install state.
+  Force-stop + relaunch is allowed.
 - A blocked step is a finding, not the end of the test. Write it down, then try what a
   real user would: change ONE thing at a time (another button, scroll, go back,
   retype) until you get through. At most 4 different attempts on the same blocked step.
 - Before you report that a setting does nothing, leave the screen it changes (back to the
   main screen), open that screen again and look. Many settings (the RateCard
   collapsed state, the theme) are read or persisted only around screen transitions.
-- Budget: about 85 actions (the v3.9.1 space/wealth probe adds ~12), then write the
-  report. Use it: stop earlier only if the app crashes twice, or after 4 different
-  attempts on the same blocked step.
+- Budget: about 95 actions (the space/wealth probe adds ~12, and the v3.9.2 PIN
+  modal, auto-lock and quick-toggle probes add ~10), then write the report. Use
+  it: stop earlier only if the app crashes twice, or after 4 different attempts
+  on the same blocked step.
 - Write everything under `results/<persona>/`. Nothing else.
 
-## Mandatory v3.9.1 checklist — قائمة التحقق الإلزامية
+## Mandatory v3.9.2 checklist — قائمة التحقق الإلزامية
 
-Seven checks are **compulsory for every persona** (phone or tablet, Arabic or
+Eleven checks are **compulsory for every persona** (phone or tablet, Arabic or
 English, dark or light). They add no step of their own: each item is verified
 **inside** the step where it naturally happens, and its result (PASS/FAIL) plus
-the screenshot numbers go in your final report.
+the screenshot numbers go in your final report. Items 2, 3 and 7 are the v3.9.2
+blockers: if one of them fails, say so first in the report.
 
 **قبل البدء تأكّد من الإصدار تحت الاختبار:** تذييل شاشة الإعدادات يقرأ
 «محفظتي · الإصدار …» في العربية و"My Wallet · version …" في الإنجليزية، ويجب أن
-يظهر **3.9.1** (`versionCode 16`، كوميت `83a5b86`). أي إصدار آخر يُذكر صراحةً في
+يظهر **3.9.2** (`versionCode 17`، كوميت `d162972`). أي إصدار آخر يُذكر صراحةً في
 التقرير.
 
 ### العربية
@@ -219,12 +335,20 @@ the screenshot numbers go in your final report.
    تشغيل، ولا بعد إيقاف قسري، ولا عند **إنشاء مساحة جديدة** من «المساحات» →
    «+ مساحة جديدة»، ولا عند إضافة مستخدم جديد. المساحة الجديدة ترث لغة المستخدم
    الحالية بلا سؤال. عودة النافذة = عيب P1.
+   **جديد في v3.9.2:** النافذة لم تعد تُعرض أصلاً على التثبيت الجديد — اللغة
+   تُكتشف من لغة الجهاز عند أول تشغيل وتُثبّت مع علم الاختيار قبل أول رسم، فيدخل
+   التثبيت الجديد مباشرة إلى شاشات الترحيب («أهلاً بمحفظتك 👋» ← «شو نناديك؟» ←
+   اسم المستخدم واسم المساحة ← «جاهزين للانطلاق 🚀»). ظهور
+   `LanguageFirstRunModal` على تثبيت جديد عيب P1 كذلك. لتغيير اللغة بعدها:
+   «الإعدادات» ← «اللغة»، أو زر `ع / EN` في رأس «الرئيسية».
 2. **لا طلب بصمة/وجه عند التنقل بين مساحات نفس المستخدم (P0).** بدّل بين مساحات
    المستخدم نفسه، ومرّ بمساحة قفلها مطفأ ثم عُد: يجب ألا يُطلب فتح حيوي جديد، لأن
    التحقق صار جلسة **مستخدم** في الذاكرة. الأجهزة في هذه الجولة **بلا مستشعر**:
    أي طلب بصمة/وجه = P0. (الطلب يعود بشكل صحيح بعد قفل الخمول، أو الخروج إلى
    الخلفية خارج نافذة السماح، أو تبديل المستخدم، أو تعطيل القفل — هذا سلوك مقصود
-   لا عيب.)
+   لا عيب.) **تنبيه v3.9.2:** الخروج إلى الخلفية صار يقفل **فوراً** في الوضع
+   الافتراضي «فوري عند الخلفية»، فالعودة من Home تطلب الفتح — هذا هو السلوك
+   المقصود، والبند 9 أدناه يحكمه.
 3. **لوحة المفاتيح لا تغطي الحقول السفلية (P1).** في كل نموذج إدخال تفتحه (حركة،
    دين، حساب، مساحة، إعدادات، استرداد) افتح لوحة المفاتيح وتحقّق أن الحقل السفلي
    وزر الحفظ/الإضافة يبقيان ظاهرين أو يُمرَّران فوقها، وأن الحقل المركَّز مرئي
@@ -256,13 +380,43 @@ the screenshot numbers go in your final report.
    (Royal Emerald في الداكن، Royal Ivory في الفاتح). ظهور نافذة النظام السوداء أو
    نافذة بلا تنسيق = عيب. تحقّق في الوضعين: بدّل الثيم، ثم أعد فتح نافذة تأكيد
    وتأكّد أنها تتبع الثيم الجديد فوراً.
+8. **نافذة رمز القفل مرتفعة فوق لوحة الأرقام (P0، جديد v3.9.2).** من
+   «الإعدادات» ← «الأمان» اضغط «تعيين رمز القفل»: يجب أن تُفتح `PINSetupModal`
+   («تعيين رمز القفل`) في **أعلى الشاشة فوق لوحة الأرقام مباشرة**، وتبقى
+   «الرمز الجديد» و«تأكيد الرمز» وزر «حفظ الرمز» ظاهرة 100% على الهاتف وعلى
+   التابلت 1280x800. اكتب `258046` في الحقلين ثم استخدم `Done/Enter` في حقل
+   التأكيد: الحفظ يجب أن يحدث **فوراً بلا لمس زر الحفظ** وتظهر «تم حفظ رمز القفل
+   ✅». أي حقل أو زر حفظ تغطيه اللوحة، أو حفظ لا يعمل بـ`Done/Enter` = عيب P0.
+9. **القفل التلقائي الصارم (P0، جديد v3.9.2).** الافتراضي «فوري عند الخلفية»
+   (`settings.autoLockMode`): اضغط Home ثم عُد — **يجب أن تظهر شاشة القفل**.
+   رجوعك مفتوحاً إلى نفس الشاشة في الوضع الفوري = عيب P0 (قاعدة الربع ساعة
+   القديمة أُلغيت في هذا الإصدار). وبعد إيقاف قسري وإعادة تشغيل، شاشة القفل
+   تظهر دائماً وبلا نافذة لغة. تحقّق أيضاً أن الخيارات الأربعة ظاهرة في
+   «الأمان» ← «القفل التلقائي»: «فوري عند الخلفية» · «٣٠ ثانية» · «دقيقة» ·
+   «٥ دقائق». إن سمح الميزان: بدّل إلى «٥ دقائق»، اخرج وعُد خلال النافذة —
+   البقاء مفتوحاً هنا سلوك مقصود — ثم أعد الخيار إلى «فوري عند الخلفية».
+10. **زرّا الرأس السريعان ☀️ / 🌙 و ع / EN (P1، جديد v3.9.2).** في رأس
+    «الرئيسية» زر دائري يعرض **☀️ في الوضع الداكن و🌙 في الفاتح** بجانب زر
+    اللغة (`ع` في العربية، `EN` في الإنجليزية)، وكلاهما هدف لمس 48×48dp. الضغط
+    يجب أن يبدّل المظهر **فوراً** على الشاشات والنوافذ المفتوحة، وأن **يبقى
+    محفوظاً** بعد إيقاف قسري وإعادة تشغيل (وهذا يشمل اللغة). الزر الذي يعرض
+    الوضع الحالي بدل الوضع الهدف، أو اختيار لا يُحفظ، أو زر أصغر من 48dp = عيب
+    P1.
+11. **البطاقات القابلة للطيّ تُطوى وتُحفظ ويبقى محتواها (P1، جديد v3.9.2).**
+    بطاقة «تفاصيل إضافية» (أيقونة 🧩، سطر «توزيع العملات · صافي الديون · الحركات
+    المتكررة»، سهم ▾) مطويّة **افتراضياً**. ترويستها كلها زر واحد: اضغط →
+    تنفتح بلا فقدان محتواها؛ اضغط → تُطوى؛ اخرج من الرئيسية وعُد → تبقى كما
+    تركتها؛ أعد التشغيل → تبقى كما تركتها. في RTL يبقى اتجاه السهم منطقياً (لا
+    محرف مقلوب). فقدان المحتوى أو عدم حفظ الحالة = عيب P1.
 
 **أين يُفحص كل بند:** 1 ← الخطوة 1 والخطوة 3 (مساحة `QA Space` الجديدة) ·
 2 ← الخطوة 3 (التبديل بين المساحات) · 3 ← الخطوات 4 و5 و8 · 4 ← الخطوات 4 و5 ·
-5 ← الخطوات 5 و10 · 6 ← الخطوة 7 · 7 ← الخطوات 3 و5 (حذف المساحة) و8 و9. سجّل كل
-بند في جدول «v3.9.1 checklist» داخل `report.md`، وحوّل كل «فشل» إلى عيب بالخطورة
-المذكورة أعلاه. مساحة `QA Space` والدين `QA CrossSpace` هما بيانات فحص خاص بهذا
-الإصدار، ويُحذفان في الخطوة 5 حتى تبقى بقية الرحلة على البيانات الموحّدة نفسها.
+5 ← الخطوات 5 و10 · 6 ← الخطوة 7 · 7 ← الخطوات 3 و5 (حذف المساحة) و8 و9 ·
+8 ← الخطوة 2 · 9 ← الخطوتان 2 و10 · 10 ← الخطوتان 1 و8 · 11 ← الخطوة 8.
+سجّل كل بند في جدول «v3.9.2 checklist» داخل `report.md`، وحوّل كل «فشل» إلى عيب
+بالخطورة المذكورة أعلاه. مساحة `QA Space` والدين `QA CrossSpace` هما بيانات فحص
+خاص بهذا الإصدار، ويُحذفان في الخطوة 5 حتى تبقى بقية الرحلة على البيانات
+الموحّدة نفسها.
 
 ### English
 
@@ -272,6 +426,14 @@ the screenshot numbers go in your final report.
    («المساحات» → «+ مساحة جديدة» / "Spaces" → "+ New space"), not when you add
    another user. A new space inherits the user's language silently. A second
    prompt is a P1 defect.
+   **New in v3.9.2:** the modal is not shown at all on a fresh install - the
+   device locale is detected on the first launch and stored together with the
+   "chosen" flag before the first frame, so a new install goes straight into the
+   onboarding welcome screens ("Welcome to Mahfazati" / «أهلاً بمحفظتك 👋» ->
+   "What should we call you?" / «شو نناديك؟» -> user name + space name -> "Ready
+   to go 🚀" / «جاهزين للانطلاق 🚀»). A `LanguageFirstRunModal` on a fresh
+   install is a P1 defect too. To switch later: Settings -> "Language" /
+   «اللغة», or the `ع / EN` button in the Home header.
 2. **No biometric/face prompt while moving between the SAME user's spaces
    (P0).** Switch between spaces of the same user, pass through a space whose
    lock is off and come back: no biometric/face unlock may be requested, because
@@ -279,6 +441,9 @@ the screenshot numbers go in your final report.
    sensor: any biometric prompt is P0. (The prompt correctly returns after the
    idle lock, after backgrounding outside the grace window, after a user switch,
    or after the lock is disabled - intended, not a bug.)
+   **v3.9.2 warning:** backgrounding now re-locks IMMEDIATELY in the default
+   "Immediately on background" mode, so coming back from Home asks you to unlock.
+   That is the intended behaviour; item 9 below governs it.
 3. **The soft keyboard never covers the bottom fields (P1).** In every input
    form you open (transaction, debt, account, space, settings, recovery) raise
    the keyboard and verify that the bottom field and the save/add button stay
@@ -316,46 +481,117 @@ the screenshot numbers go in your final report.
    or an unstyled/untranslated one is a defect. Verify both modes: switch the
    theme, reopen a confirm dialog, and check it follows the new theme
    immediately.
+8. **The PIN modal sits above the keypad (P0, new in v3.9.2).** Settings ->
+   "Security" / «الأمان» -> "Set lock PIN" / «تعيين رمز القفل»: `PINSetupModal`
+   ("Set lock PIN") must open **at the top of the screen, directly above the
+   numeric keypad**, and "New PIN" / «الرمز الجديد», "Confirm PIN" / «تأكيد
+   الرمز» and the prominent "Save PIN" / «حفظ الرمز» button must stay 100%
+   visible on a phone and on the 1280x800 tablet. Type `258046` in both fields,
+   then use **`Done/Enter` in the confirm field**: it must save IMMEDIATELY
+   without tapping the Save button, and «تم حفظ رمز القفل ✅» / "Lock PIN saved
+   ✅" must appear. A field or the Save button covered by the keypad, or a
+   `Done/Enter` that does not save, is a P0 defect.
+9. **Strict auto-lock (P0, new in v3.9.2).** The default is «فوري عند الخلفية» /
+   "Immediately on background" (`settings.autoLockMode`): press Home, come back -
+   **the lock screen must appear**. Returning unlocked to the same screen in the
+   immediate mode is a P0 defect (the old "15 minutes idle" rule was removed in
+   this release). After a force-stop and relaunch the lock screen always appears,
+   with no language modal. Also verify the four choices are offered in
+   Security -> "Auto-lock": "Immediately on background" · "30 seconds" /
+   «٣٠ ثانية» · "1 minute" / «دقيقة» · "5 minutes" / «٥ دقائق». If the budget
+   allows: switch to "5 minutes", leave and come back inside that window
+   (staying unlocked there is intended), then restore "Immediately on
+   background".
+10. **The two Home-header quick toggles, ☀️ / 🌙 and ع / EN (P1, new in
+    v3.9.2).** The Dashboard header carries a round theme button showing **☀️ in
+    dark and 🌙 in light** next to the language button (`ع` in Arabic, `EN` in
+    English), both 48x48dp touch targets. Tapping must switch the theme
+    IMMEDIATELY on every open screen and modal, and the choice (theme AND
+    language) must PERSIST across a force-stop and relaunch. A button that shows
+    the current state instead of the target state, a choice that is not saved, or
+    a target smaller than 48dp is a P1 defect.
+11. **Collapsible cards fold, persist and keep their content (P1, new in
+    v3.9.2).** The "More details" / «تفاصيل إضافية» card (icon 🧩, summary
+    "Currency split · net debts · recurring movements" / «توزيع العملات · صافي
+    الديون · الحركات المتكررة», arrow ▾) starts COLLAPSED. Its whole header is
+    one button: tap -> expands with no loss of content; tap -> collapses; leave
+    Home and come back -> it is exactly as you left it; relaunch -> still as you
+    left it. In RTL the arrow must still read logically (no mirrored glyph).
+    Losing the content or not persisting the state is a P1 defect.
 
 **Where each check belongs:** 1 → steps 1 and 3 (the new `QA Space`) · 2 →
 step 3 (switching spaces) · 3 → steps 4, 5 and 8 · 4 → steps 4 and 5 · 5 → steps 5
-and 10 · 6 → step 7 · 7 → steps 3 and 5 (space deletion), 8 and 9. Record every item
-in a "v3.9.1 checklist" table in `report.md` and turn each FAIL into a finding with
-the severity above. `QA Space` and the `QA CrossSpace` debt are v3.9.1 probe data
-and are deleted in step 5, so the rest of the journey runs on the unified data.
+and 10 · 6 → step 7 · 7 → steps 3 and 5 (space deletion), 8 and 9 · 8 → step 2 ·
+9 → steps 2 and 10 · 10 → steps 1 and 8 · 11 → step 8. Record every item in a
+"v3.9.2 checklist" table in `report.md` and turn each FAIL into a finding with the
+severity above. `QA Space` and the `QA CrossSpace` debt are probe data for this
+release and are deleted in step 5, so the rest of the journey runs on the unified
+data.
 
-## Step 1 - Boot & language
+## Step 1 - Boot, language & the two header toggles
 
-1. The app is open on its first launch. Verify the LanguageFirstRunModal appears
-   (screenshot). Select YOUR persona's language (ar or en, from your persona's
-   locale in personas.json). If the modal does not appear at all, that is a
-   finding: screenshot what you see and continue. At 115%-120% font scale
-   (tablet and large-text personas) its title, options and buttons must be fully
-   readable: no clipped or ellipsized text.
-2. Complete the onboarding welcome screens. Enter the user name `QA User` and
-   the space (wallet) name `Test Wallet` (both ASCII: type.py is fine). Skip the
-   optional folder choice if offered.
-3. Reach Home. Then verify the modal never appears again: force-stop the app,
-   relaunch it, screenshot - you must land on Home with NO language modal. Note
-   the result in your report.
+1. The app is open on its first launch. **In v3.9.2 the language is not asked:**
+   the device locale is detected on the first launch, so the app must already be
+   in YOUR persona's language (ar for the Arabic personas, en for the English
+   ones - the runner set the emulator locale from your persona). What you should
+   see is the onboarding welcome, «أهلاً بمحفظتك 👋» / "Welcome to Mahfazati",
+   with NO `LanguageFirstRunModal` lying on top of it: screenshot it. A language
+   modal standing in your way is a P1 finding - write it down, pick your
+   persona's language, and continue. At 115%-120% font scale (tablet and
+   large-text personas) every title, option and button of the welcome screens
+   must be fully readable: no clipped or ellipsized text.
+2. Walk the onboarding: «شو نناديك؟» / "What should we call you?" (the name is
+   optional - leave it empty if you prefer), then the user name `QA User` and the
+   first space name `Test Wallet` (both ASCII: type.py is fine), then «جاهزين
+   للانطلاق 🚀» / "Ready to go 🚀" -> Home. Skip the optional Mahfazati folder
+   choice if offered.
+3. Reach Home. Note the language of the whole UI and the starting theme: the
+   new-install default is «حسب النظام» / "System", so the app must follow the
+   emulator's night mode, which is your persona's THEME. Then verify the language
+   is never asked again: force-stop the app, relaunch it, screenshot - you must
+   land on Home with NO language modal and NO biometric prompt. Note the result
+   in your report.
+4. Header quick toggles (checklist item 10). On Home find the round **☀️ / 🌙**
+   button next to the `ع / EN` button. Tap the theme one once: the whole Home
+   must repaint instantly, and the glyph must now show the opposite mode. Tap it
+   again to return to your persona's theme. Tap `ع / EN` once and watch the
+   layout direction flip (rows, alignment, and on a tablet the navigation rail
+   side), then tap it back. **End this step in your persona's language and
+   theme** - every later step assumes them.
 
-## Step 2 - App lock & standalone lock
+## Step 2 - App lock: the raised PIN modal and the strict auto-lock
 
 1. Verify the space `Test Wallet` exists (visible on Home or in the
    profile/space switcher).
-2. Open Settings and enable the app lock: set the 6-digit PIN `258046` (enter it
-   twice if the app asks to confirm). If the app offers biometrics/fingerprint as
-   an optional second layer, SKIP/DECLINE it - this device has no sensor and the
-   lock must be PIN-only.
-3. Background the app (KEYCODE_HOME), wait about 10 seconds, then relaunch it.
-   `AUTO_LOCK_MS` is 15 minutes, so the app must come back UNLOCKED here: a PIN
-   lock screen inside this window is a finding (re-lock too aggressive), NOT a
-   pass.
-4. Then verify the cold-boot lock: force-stop the app (`am force-stop`), relaunch
-   it and screenshot - the PIN lock screen must appear (never the language
-   chooser). Enter `258046` and unlock successfully. Screenshot every stage
-   (lock screen, PIN entry, Home after unlock).
-5. Verify NO fingerprint/biometric prompt appeared anywhere in this step: no
+2. Open Settings -> «الأمان» / "Security" and start setting the lock PIN
+   (checklist item 8). The form must open as `PINSetupModal` («تعيين رمز القفل» /
+   "Set lock PIN"), **raised at the TOP of the screen directly above the numeric
+   keypad**, with «الرمز الجديد» / "New PIN", «تأكيد الرمز» / "Confirm PIN" and
+   the prominent «حفظ الرمز» / "Save PIN" button all fully visible - on the tablet
+   at 1280x800 landscape too. Screenshot the modal with the keypad open. Type
+   `258046`, then in the CONFIRM field press `Done/Enter`
+   (`adb shell input keyevent 66`) instead of tapping Save: it must save
+   immediately and show «تم حفظ رمز القفل ✅» / "Lock PIN saved ✅" (screenshot).
+   A field or the Save button hidden under the keypad, or a `Done/Enter` that
+   does not save, is P0.
+3. If the app offers biometrics/fingerprint as an optional second layer,
+   SKIP/DECLINE it - this device has no sensor and the lock must be PIN-only.
+4. Verify the strict auto-lock (checklist item 9). Its default is
+   «فوري عند الخلفية» / "Immediately on background": press Home
+   (`KEYCODE_HOME`), wait about 10 seconds, then reopen the app. **The lock
+   screen MUST appear** - returning unlocked to the same screen is a P0 finding
+   in v3.9.2, because the old 15-minute idle window no longer applies. Unlock
+   with `258046`, and screenshot the lock screen, the PIN entry and Home after
+   the unlock.
+5. Confirm the four auto-lock choices are offered in Security -> «القفل التلقائي»
+   / "Auto-lock": «فوري عند الخلفية» / "Immediately on background", «٣٠ ثانية» /
+   "30 seconds", «دقيقة» / "1 minute", «٥ دقائق» / "5 minutes". Leave the default
+   selected for the rest of the journey; if you test another option, restore the
+   default before step 3.
+6. Verify the cold-boot lock: force-stop the app (`am force-stop`), relaunch it
+   and screenshot - the PIN lock screen must appear (never the language
+   chooser). Enter `258046` and unlock successfully.
+7. Verify NO fingerprint/biometric prompt appeared anywhere in this step: no
    system biometric dialog, no in-app fingerprint offer, no "enable biometrics"
    nudge. Any biometric prompt on this sensor-less device is a P0 finding.
 
@@ -460,8 +696,20 @@ and are deleted in step 5, so the rest of the journey runs on the unified data.
    lives.
 3. Budget tracking: wherever budget status is shown (insights or Reports),
    verify Food shows `25%` of `100000` consumed.
+4. Report preview gate (checklist item 6). Touch every export path you can reach
+   and confirm each one opens `ReportPreviewModal` («معاينة التقرير» / "Report
+   preview") FIRST, with an explicit «مشاركة» / "Share" (or «حفظ» / "Save")
+   button and an «إغلاق» / "Close" that leaves without sharing. The system share
+   sheet must never open by itself:
+   - the month report in the Reports tab;
+   - «تصدير الحركات CSV» / the CSV of all transactions in Settings;
+   - the selected transactions in the Transactions log;
+   - the person export in the Debts screen.
+   The only allowed exception is the encrypted `.mfz` backup through SAF. A path
+   that jumps straight to the system share sheet is a P1 finding, and so is a
+   "Close" that shares anyway.
 
-## Step 8 - Settings: RateCard, Backup, theme audit
+## Step 8 - Home cards, RateCard, Backup, theme audit
 
 1. Collapsible RateCard (WS-E): on Home, below the balance card. Verify it is
    collapsed by default; its header is a single pressable (accessibilityState
@@ -470,15 +718,35 @@ and are deleted in step 5, so the rest of the journey runs on the unified data.
    Also open the Settings «أسعار الصرف» / "Exchange rates" section: it must
    render (rates, last update) without crashing. Stale or last-known rates are
    fine; invented rates are a bug.
-2. Backup section (WS-C): Settings -> «النسخ الاحتياطي» / "Backup". Verify the
+2. Collapsible Home cards (checklist item 11). Below the main Home cards find
+   «تفاصيل إضافية» / "More details" (icon 🧩, summary «توزيع العملات · صافي
+   الديون · الحركات المتكررة» / "Currency split · net debts · recurring
+   movements", arrow ▾). It must start COLLAPSED on a fresh install. Tap the
+   header: it expands and its content (currency split, net debts, recurring
+   movements) is complete and not clipped; tap again: it collapses; leave Home
+   for another tab and come back: it stays exactly as you left it. The whole
+   header must be ONE button (a tap anywhere on it toggles it, no dead zone), the
+   ▾ arrow must rotate rather than swap glyphs, and in Arabic the arrow must
+   still read logically (not mirrored). Screenshot both states, in your persona's
+   theme.
+3. Backup section (WS-C): Settings -> «النسخ الاحتياطي» / "Backup". Verify the
    section renders: the backup list (empty is fine), and the create-backup and
    restore controls respond. You may start a backup, but do not get stuck in the
    system file picker: cancel out and note the state.
-3. Theme toggle: Settings -> theme (dark/light). Your persona's theme must match
-   the app's default (dark personas: Royal Emerald; light persona: Royal Ivory -
-   the runner already set the system night mode). Toggle to the other theme and
-   verify every screen you visit (Home, Transactions, Reports, Settings) renders
-   fully in the new theme, then toggle back.
+4. Theme control, both ways. Your persona's theme must match the starting one
+   (dark personas: Royal Emerald; light persona: Royal Ivory - the new install
+   default is «حسب النظام» / "System", so the app follows the runner's system
+   night mode). First use the **Home-header ☀️ / 🌙 button**, then the Settings ->
+   «المظهر» / "Appearance" section (System / Light / Dark), and check that:
+   - the header button and the Settings choice agree with each other (one is not
+     stuck while the other changes);
+   - the header button repaints the CURRENT screen instantly, with no restart;
+   - the choice survives a force-stop + relaunch;
+   - every screen you visit (Home, Transactions, Reports, Settings) renders fully
+     in the new theme, including modals (a `PINSetupModal`, a
+     `ReportPreviewModal` and a `ThemedConfirmDialog` opened AFTER the switch must
+     already wear the new theme);
+   then toggle back to your persona's theme.
    - Light audit (Royal Ivory): the balance card `RoyalBalanceCard` must show
      its light treatment - the ivory-gold gradient `#EBF3EF -> #E3ECE6 ->
      #F7F1E1`, the gold border `#C9A449` and dark emerald text `#0B1914`
@@ -529,9 +797,12 @@ is never an app bug.
 
 1. Press the system Home button (`adb shell input keyevent KEYCODE_HOME`).
 2. Reopen the app (launcher icon or monkey relaunch; force-stop is NOT required).
-3. Verify you return to the SAME screen unlocked with NO PIN prompt (the
-   auto-lock window is 15 minutes, `AUTO_LOCK_MS`), and NOT to the language
-   chooser (the LanguageFirstRunModal must stay gone forever).
+3. With the default «فوري عند الخلفية» / "Immediately on background" mode (which
+   you restored at the end of step 2), **the LOCK SCREEN MUST APPEAR here**: this
+   release re-locks as soon as the app leaves the foreground, so an unlocked
+   return is a P0 finding, not a pass. Unlock with `258046`, then confirm you land
+   on the SAME screen you left and NOT on the language chooser (v3.9.2 never asks
+   for the language again).
 4. Then verify the lock survives a cold boot: force-stop, relaunch, the PIN lock
    screen must appear, unlock with `258046` (or `369147` on `ar-tablet-light`,
    since Step 9 reset its PIN via Forgot-PIN recovery).
@@ -544,6 +815,11 @@ is never an app bug.
 6. Verify the temporary probe is gone: no `QA Space` in «المساحات» / "Spaces",
    no `QA CrossSpace` debt, and the user total wealth (`W1`) matches what step 5
    recorded.
+7. Verify the v3.9.2 preferences survived the whole journey: the theme you left
+   is the theme you see (the Home-header ☀️ / 🌙 button and the Settings
+   «المظهر» / "Appearance" choice agree), the language is still your persona's,
+   and the «تفاصيل إضافية» / "More details" card is exactly as collapsed or
+   expanded as you left it in step 8. Screenshot Home.
 
 ## Visual bug report (continuous, all steps)
 
@@ -562,6 +838,14 @@ personas:
   the gesture bar. On tablet forms, open the soft keyboard in landscape 1280x800
   and verify the SAVE button stays visible (never hidden under the keyboard).
 - Margin/padding errors, dead space, stretched cards.
+- v3.9.2 surfaces specifically: the Home-header pair **☀️ / 🌙 next to ع / EN**
+  (both 48x48dp, same size and baseline, neither clipped by the title or the
+  brand logo, and the glyph must match the mode it switches TO); the «تفاصيل
+  إضافية» / "More details" collapsible header (summary line not truncated, ▾
+  arrow rotating without mirroring); `PINSetupModal` above the keypad (no field
+  or Save button under the keyboard, on the tablet too); and `ReportPreviewModal`
+  (title, summary and hide-amounts badge readable, buttons reachable above the
+  gesture bar).
 - Tablet only: navigation rail (right edge in Arabic, LEFT edge in English; 80dp
   icon rail at 600-767dp, 228dp rail with gold active state at >= 768dp;
   landscape 1280x800 is "expanded", so rail + master-detail are expected);
@@ -589,8 +873,8 @@ Write both files with the Write tool (writing through the shell is blocked).
 1. `results/<persona>/report.md`
    - 5-line summary with the device (persona id, device name, API level, font
      scale, theme, language) and the app version you observed (Settings
-     footer: expected 3.9.1 / versionCode 16 - report any other version).
-   - The mandatory "v3.9.1 checklist" table: items 1-7 above, PASS or FAIL for
+     footer: expected 3.9.2 / versionCode 17 - report any other version).
+   - The mandatory "v3.9.2 checklist" table: items 1-11 above, PASS or FAIL for
      each, and the screenshot numbers that prove it.
    - Step completion table: steps 1-10, done/blocked, screenshot range.
    - Issues, most severe first. For each: P-class + severity, screenshot number(s),
