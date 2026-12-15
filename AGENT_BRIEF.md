@@ -1,24 +1,29 @@
-# Mission: test Mahfazati v3.9.3 (Arabic-first offline personal finance, Expo/React Native)
+# Mission: test Mahfazati v4.0.0 (Arabic-first offline personal finance, Expo/React Native)
 
 You are a QA tester playing ONE persona (find yours in personas.json with the
 PERSONA id you were given). You drive a real Android emulator (PLATFORM=android)
-where Mahfazati v3.9.3 (versionCode 18) is already installed and open. APP_ID is
+where Mahfazati v4.0.0 is already installed and open. APP_ID is
 given in your task prompt. Your persona's `goal` field in personas.json lists the
 same ten steps below plus its own specialized probes; this brief is the shared
 foundation: the app facts, the unified test data, the tools, the rules and the
 exact journey. Goal: find bugs, crashes and confusing moments, and report them
 precisely and verifiably. Play the persona honestly (patience, skills, goal,
 language, theme, font scale), but stay a tester. Run EXACTLY the ten steps below,
-in order, and answer the mandatory v3.9.3 checklist (right after the rules)
+in order, and answer the mandatory v4.0.0 checklist (right after the rules)
 inside the step where each item belongs: it adds no step of its own.
 
 ## About the app (what you are testing)
 
 - Offline-first personal finance app: no account, no e-mail, no network needed.
   All data lives on the device (SQLite). Every screen must work offline.
-- Structure: one user -> one or more spaces (wallets) -> accounts, transactions
-  (income / expense / transfer), debts, budgets, goals. Tabs: Home, Transactions,
-  Reports, Settings. On a tablet a navigation rail replaces the bottom tab bar.
+- Structure: one user -> one or more spaces (wallets) -> accounts, savings &
+  goals, transactions (income / expense / transfer), debts, budgets. Official 5
+  tabs: **Home · Transactions · Accounts · Debts · Reports** («الرئيسية ·
+  الحركات · الحسابات · الديون · التقارير»). On a tablet a navigation rail
+  replaces the bottom tab bar with the same 5 destinations. **Savings & Goals**
+  («المدخرات والأهداف») is an integrated section INSIDE **Accounts**
+  («الحسابات»), NOT a standalone bottom tab. **Settings** («الإعدادات») is
+  opened from the Home header.
 - **First run in v3.9.3 - the language is NOT asked any more.** On the very first
   launch `detectDeviceLocale()` (`src/lib/language-prefs.ts`) reads the DEVICE
   locale and, in the same step, stores it together with the "already chosen"
@@ -286,6 +291,30 @@ inside the step where each item belongs: it adds no step of its own.
   دقيقة · ٥ دقائق.» / "Lock enabled — unlock with …; auto-lock follows the
   selected mode: Immediate · 30s · 1m · 5m." The quarter-hour sentence
   reappearing is a P2 defect; the BEHAVIOUR always governs the P0/P1 verdict.
+- **v4.0.0 architecture, navigation & visual/engineering updates** (all probed in
+  this run alongside the v3.9.x regression baseline):
+  - **5 official tabs**: «الرئيسية · الحركات · الحسابات · الديون · التقارير»
+    (`Home · Transactions · Accounts · Debts · Reports`). **Savings & Goals**
+    («المدخرات والأهداف») is now an integrated section inside **Accounts**
+    («الحسابات»), NOT a standalone bottom tab. **Settings** («الإعدادات») is
+    accessed from the Home header.
+  - **Arabic currency order**: currency appears AFTER the number (`0 ل.س`,
+    `500000 ل.س`, `+475000 ل.س`), NEVER reversed (`ل.س 0`) and NEVER duplicated
+    (`ل.س ل.س`).
+  - **Arabic number-word spacing**: numeric badges and counters keep a clean
+    space between the digits and the Arabic word (`0 حساب`, `1 مساحة`,
+    `0 حركة`), never glued together (`0حساب`, `1مساحة`, `0حركة`).
+  - **Redesigned Settings screen**: organized into **5 collapsible cards** with
+    NO duplicate rows/sections and NO Google Play button or badge.
+  - **Transactions screen («الحركات»)**: supports instant search, **time
+    filters** (`الفلاتر الزمنية`), **type filters** (`تصنيف النوع`: income /
+    expense / transfer), and accurate **chronological ordering** (`الترتيب
+    الزمني`).
+  - **Simplified Home screen**: **Total wealth** («الثروة الإجمالية») and
+    **Exchange rates** («أسعار الصرف» / `RateCard`) start **collapsed by
+    default**, and Home displays the **Today's latest transactions** card
+    («بطاقة أحدث حركات اليوم»). When reading `W1`/`W2` for the cross-space
+    wealth probe, expand Total wealth first.
 - The runner blocks analytics/ad hosts; the app must not need them. If exchange
   rates cannot load, keeping the last valid rate without inventing numbers is
   correct behavior, not a bug.
@@ -382,19 +411,19 @@ conflict instead of inventing a real-looking value.
   on the same blocked step.
 - Write everything under `results/<persona>/`. Nothing else.
 
-## Mandatory v3.9.3 checklist — قائمة التحقق الإلزامية
+## Mandatory v4.0.0 checklist — قائمة التحقق الإلزامية
 
-Seventeen checks are **compulsory for every persona** (phone or tablet, Arabic
-or English, dark or light). They add no step of their own: each item is verified
+Twenty-three checks are **compulsory for every persona** (phone or tablet,
+Arabic or English, dark or light). Items 1-17 are the v3.9.x regression
+baseline, and items 18-23 are the new v4.0.0 navigation, visual and
+engineering checks. They add no step of their own: each item is verified
 **inside** the step where it naturally happens, and its result (PASS/FAIL) plus
 the screenshot numbers go in your final report. Items 2, 8, 9, 12, 13 and 14 are
-the P0 blockers of this release: if one of them fails, say so first in the
-report.
+the P0 blockers: if one of them fails, say so first in the report.
 
 **قبل البدء تأكّد من الإصدار تحت الاختبار:** تذييل شاشة الإعدادات يقرأ
 «محفظتي · الإصدار …» في العربية و"My Wallet · version …" في الإنجليزية، ويجب أن
-يظهر **3.9.3** (`versionCode 18`، كوميت `5598168`). أي إصدار آخر يُذكر صراحةً في
-التقرير.
+يظهر **4.0.0**. أي إصدار آخر يُذكر صراحةً في التقرير.
 
 ### العربية
 
@@ -513,16 +542,46 @@ report.
     اخرج بـBack حتى تبقى أرقام الرحلة `+475000` (مسار الحفظ نفسه يُفحص في البند
     14 على التحويل). زر صغير أو نقرته تُفقد = عيب P1.
 
+18. **التبويبات الخمس الرسمية ودمج «المدخرات والأهداف» في «الحسابات» (P1، جديد
+    v4.0.0).** الشريط السفلي (أو شريط التنقل الجانبي على التابلت) يعرض التبويبات
+    الخمس الرسمية بالضبط: **«الرئيسية · الحركات · الحسابات · الديون · التقارير»**.
+    شاشة **«المدخرات والأهداف»** (`Savings`) مدمجة كقسم داخل شاشة **«الحسابات»**
+    وليست تبويباً مستقلاً في الشريط السفلي. الإعدادات تُفتح من رأس الشاشة
+    الرئيسية. وجود تبويب مستقل للمدخرات أو نقص أي من التبويبات الخمس = عيب P1.
+19. **اتجاه العملة الصحيح في العربية (P1، جديد v4.0.0).** كل مبلغ بالليرة
+    السورية في الواجهة العربية يظهر بصيغة `0 ل.س` أو `+475000 ل.س` (الرقم أولاً
+    ثم `ل.س`)، **وليس** معكوساً (`ل.س 0`) **ولا** مكرراً (`ل.س ل.س`). عكس
+    الترتيب أو تكرار رمز العملة = عيب P1.
+20. **المسافات بين الأرقام والكلمات العربية (P1، جديد v4.0.0).** الشارات
+    والعدادات العربية تحافظ على مسافة واضحة بين الرقم والكلمة: **`0 حساب`،
+    `1 مساحة`، `0 حركة`** (وليس ملتصقة مثل `0حساب` أو `1مساحة` أو `0حركة`).
+    التصاق الأرقام بالكلمات العربية = عيب P1.
+21. **شاشة الإعدادات الجديدة بـ 5 بطاقات قابلة للطيّ دون تكرار أو زر Google Play
+    (P1، جديد v4.0.0).** شاشة الإعدادات تحتوي على **5 بطاقات قابلة للطيّ**
+    تفتح وتُطوى بنظافة، **دون أي تكرار** للأقسام أو العناصر، و**دون أي زر
+    Google Play**. وجود تكرار أو زر Google Play أو نقص/تعطل الطيّ = عيب P1.
+22. **شاشة «الحركات» — البحث والفلاتر الزمنية وتصنيف النوع والترتيب الزمني (P1،
+    جديد v4.0.0).** شاشة «الحركات» توفّر بحثاً فورياً يعمل كما هو مطلوب،
+    و**فلاتر زمنية** فعّالة، و**تصنيف النوع** (الكل / دخل / مصروف / تحويل)،
+    و**ترتيباً زمنياً دقيقاً** (الأحدث أولاً وفق التاريخ والوقت). عطل في الفلاتر
+    أو خلل الترتيب الزمني = عيب P1.
+23. **الشاشة الرئيسية المبسّطة (P1، جديد v4.0.0).** في «الرئيسية» يبدأ كل من
+    قسم **«الثروة الإجمالية»** وقسم **«أسعار الصرف»** **مطويّاً افتراضياً**،
+    وتظهر **«بطاقة أحدث حركات اليوم»** وتُحدَّث فور تسجيل حركات اليوم.
+    ظهورهما مفتوحين افتراضياً على تثبيت جديد أو غياب بطاقة أحدث حركات اليوم =
+    عيب P1.
+
 **أين يُفحص كل بند:** 1 ← الخطوة 1 والخطوة 3 (مساحة `QA Space` الجديدة) ·
 2 ← الخطوة 3 (التبديل بين المساحات) · 3 ← الخطوات 4 و5 و8 · 4 ← الخطوات 4 و5 ·
 5 ← الخطوات 5 و10 · 6 ← الخطوة 7 · 7 ← الخطوات 3 و5 (حذف المساحة) و8 و9 ·
 8 ← الخطوة 2 · 9 ← الخطوتان 2 و10 · 10 ← الخطوتان 1 و8 · 11 ← الخطوة 8 ·
 12 ← الخطوتان 2 و9 · 13 ← الخطوتان 2 و10 · 14 ← الخطوة 6 · 15 ← الخطوة 5 ·
-16 ← الخطوة 5 · 17 ← الخطوة 4.
-سجّل كل بند في جدول «v3.9.3 checklist» داخل `report.md`، وحوّل كل «فشل» إلى عيب
+16 ← الخطوة 5 · 17 ← الخطوة 4 · 18 ← الخطوات 1 و3 و7 و8 · 19 ← الخطوات 1 و3
+و4 و5 و6 و7 · 20 ← الخطوات 1 و3 و4 و6 · 21 ← الخطوتان 2 و8 · 22 ← الخطوة 6 ·
+23 ← الخطوات 1 و4 و5 و8 و10.
+سجّل كل بند في جدول «v4.0.0 checklist» داخل `report.md`، وحوّل كل «فشل» إلى عيب
 بالخطورة المذكورة أعلاه. مساحة `QA Space` والدين `QA CrossSpace` هما بيانات فحص
-خاص بهذا الإصدار، ويُحذفان في الخطوة 5 حتى تبقى بقية الرحلة على البيانات
-الموحّدة نفسها.
+خاص، ويُحذفان في الخطوة 5 حتى تبقى بقية الرحلة على البيانات الموحّدة نفسها.
 
 ### English
 
@@ -671,19 +730,53 @@ report.
     save path itself is checked on the transfer (item 14). A tiny button, or a
     tap that is lost, is a P1 defect.
 
+18. **Five official navigation tabs & Savings integrated inside Accounts (P1,
+    new in v4.0.0).** The bottom bar (or tablet navigation rail) shows the
+    exact 5 official tabs: **Home · Transactions · Accounts · Debts · Reports**
+    («الرئيسية · الحركات · الحسابات · الديون · التقارير»). **Savings & Goals**
+    («المدخرات والأهداف») is an integrated section INSIDE **Accounts**
+    («الحسابات»), NOT a standalone bottom tab. Settings is opened from the Home
+    header. A standalone Savings tab or any missing tab is a P1 defect.
+19. **Arabic currency order (P1, new in v4.0.0).** Every currency amount in the
+    Arabic UI renders as `<number> ل.س` (e.g. `0 ل.س`, `+475000 ل.س`) — NEVER
+    reversed (`ل.س 0`) and NEVER duplicated (`ل.س ل.س`). Reversed or
+    duplicated currency symbols are a P1 defect.
+20. **Spacing between numbers and Arabic words (P1, new in v4.0.0).** Numeric
+    counters and labels keep a space between the digits and the Arabic word
+    (**`0 حساب`**, **`1 مساحة`**, **`0 حركة`**), never glued together
+    (`0حساب`, `1مساحة`, `0حركة`). Missing spacing is a P1 defect.
+21. **Redesigned Settings screen: 5 collapsible cards, no duplicates & no
+    Google Play button (P1, new in v4.0.0).** Settings consists of **5
+    collapsible cards** that expand/collapse cleanly, with **no duplicate**
+    sections or rows and **no Google Play button** anywhere. Duplicates, a
+    Google Play button, or broken collapse behaviour is a P1 defect.
+22. **Transactions screen: search, time/type filters & chronological ordering
+    (P1, new in v4.0.0).** The Transactions tab provides instant search,
+    working **time filters**, working **type filters** (All / Income / Expense /
+    Transfer), and accurate **chronological ordering** (newest first). Broken
+    filters or out-of-order rows are a P1 defect.
+23. **Simplified Home screen (P1, new in v4.0.0).** On Home, **Total wealth**
+    («الثروة الإجمالية») and **Exchange rates** («أسعار الصرف» / `RateCard`)
+    both start **collapsed by default**, and the **Today's latest transactions**
+    card («بطاقة أحدث حركات اليوم») is rendered and updates as today's
+    transactions are added. Either section starting expanded on a fresh install,
+    or a missing/stale Today's latest transactions card, is a P1 defect.
+
 **Where each check belongs:** 1 → steps 1 and 3 (the new `QA Space`) · 2 →
 step 3 (switching spaces) · 3 → steps 4, 5 and 8 · 4 → steps 4 and 5 · 5 → steps 5
 and 10 · 6 → step 7 · 7 → steps 3 and 5 (space deletion), 8 and 9 · 8 → step 2 ·
 9 → steps 2 and 10 · 10 → steps 1 and 8 · 11 → step 8 · 12 → steps 2 and 9 ·
-13 → steps 2 and 10 · 14 → step 6 · 15 → step 5 · 16 → step 5 · 17 → step 4.
-Record every item in a "v3.9.3 checklist" table in `report.md` and turn each FAIL
+13 → steps 2 and 10 · 14 → step 6 · 15 → step 5 · 16 → step 5 · 17 → step 4 ·
+18 → steps 1, 3, 7 and 8 · 19 → steps 1, 3, 4, 5, 6 and 7 · 20 → steps 1, 3, 4
+and 6 · 21 → steps 2 and 8 · 22 → step 6 · 23 → steps 1, 4, 5, 8 and 10.
+Record every item in a "v4.0.0 checklist" table in `report.md` and turn each FAIL
 into a finding with the severity above. `QA Space` and the `QA CrossSpace` debt
-are probe data for the v3.9.1 checks and are deleted in step 5, so the rest of the
-journey runs on the unified data.
+are probe data and are deleted in step 5, so the rest of the journey runs on the
+unified data.
 
 ## Step 1 - Boot, language & the two header toggles
 
-1. The app is open on its first launch. **In v3.9.3 the language is not asked:**
+1. The app is open on its first launch. **In v4.0.0 the language is not asked:**
    the device locale is detected on the first launch, so the app must already be
    in YOUR persona's language (ar for the Arabic personas, en for the English
    ones - the runner set the emulator locale from your persona). What you should
@@ -698,12 +791,19 @@ journey runs on the unified data.
    first space name `Test Wallet` (both ASCII: type.py is fine), then «جاهزين
    للانطلاق 🚀» / "Ready to go 🚀" -> Home. Skip the optional Mahfazati folder
    choice if offered.
-3. Reach Home. Note the language of the whole UI and the starting theme: the
-   new-install default is «حسب النظام» / "System", so the app must follow the
-   emulator's night mode, which is your persona's THEME. Then verify the language
-   is never asked again: force-stop the app, relaunch it, screenshot - you must
-   land on Home with NO language modal and NO biometric prompt. Note the result
-   in your report.
+3. Reach Home. Verify the 5 official bottom tabs (or tablet navigation rail):
+   **Home · Transactions · Accounts · Debts · Reports** («الرئيسية · الحركات ·
+   الحسابات · الديون · التقارير») — with NO standalone Savings tab. Also check
+   the simplified Home defaults (checklist item 23): **Total wealth**
+   («الثروة الإجمالية») and **Exchange rates** («أسعار الصرف») start collapsed
+   by default, and in Arabic check the currency order (`0 ل.س`, never `ل.س 0`
+   or `ل.س ل.س`) and number-word spacing (`1 مساحة`, `0 حساب`, `0 حركة`). Note
+   the language of the whole UI and the starting theme: the new-install default
+   is «حسب النظام» / "System", so the app must follow the emulator's night
+   mode, which is your persona's THEME. Then verify the language is never asked
+   again: force-stop the app, relaunch it, screenshot - you must land on Home
+   with NO language modal and NO biometric prompt. Note the result in your
+   report.
 4. Header quick toggles (checklist item 10). On Home find the round **☀️ / 🌙**
    button next to the `ع / EN` button. Tap the theme one once: the whole Home
    must repaint instantly, and the glyph must now show the opposite mode. Tap it
@@ -760,11 +860,16 @@ journey runs on the unified data.
    system biometric dialog, no in-app fingerprint offer, no "enable biometrics"
    nudge. Any biometric prompt on this sensor-less device is a P0 finding.
 
-## Step 3 - Second account
+## Step 3 - Second account (Accounts tab & integrated Savings)
 
-1. Create a second cash account named `Test Wallet 2` in Syrian pounds (SYP).
-2. Verify Home lists BOTH `Test Wallet` and `Test Wallet 2`, and that the
-   combined balance equals the sum of the two accounts (screenshot).
+1. Open the **Accounts** («الحسابات») tab (checklist item 18): verify **Savings &
+   Goals** («المدخرات والأهداف») appears as an integrated section INSIDE the
+   Accounts screen and NOT as a standalone bottom tab. Create a second cash
+   account named `Test Wallet 2` in Syrian pounds (SYP).
+2. Verify Accounts and Home list BOTH `Test Wallet` and `Test Wallet 2`, that
+   the combined balance equals the sum of the two accounts, and in Arabic verify
+   currency order (`0 ل.س`, never `ل.س 0` or `ل.س ل.س`) and spacing (`2 حساب`,
+   `1 مساحة`) (screenshot).
 3. v3.9.1 space probe (checklist items 1 and 2). Open «المساحات» / "Spaces"
    (space switcher) and create a temporary space named `QA Space` with
    «+ مساحة جديدة» / "+ New space":
@@ -786,8 +891,11 @@ journey runs on the unified data.
    `Ahmad coffee` (English personas).
 3. Verify the net balance is now `+475000` (500000 - 25000) and screenshot Home
    and the transactions log. A positive net must print an explicit `+` sign
-   (`+SYP 475000` / `+475000`): a positive amount shown without `+`, or a `-`
-   on a positive net, is a finding.
+   (`+475000 ل.س` in Arabic — number before `ل.س`, never `ل.س 475000` or
+   `ل.س ل.س` — / `+SYP 475000`): a positive amount shown without `+`, or a `-`
+   on a positive net, is a finding. Also verify the **Today's latest
+   transactions** card («بطاقة أحدث حركات اليوم») on Home shows today's
+   income and expense.
 4. Split transaction (checklist item 17). Open a new transaction and turn on
    «تقسيم الحركة» / "Split transaction"; set the amount `30000` and tap
    «+ جزء» / "+ Part" twice. The button must be a full-width bar at least 48dp
@@ -825,14 +933,17 @@ journey runs on the unified data.
 4. Verify the Debts list shows the entry with the correct amount and that it is
    recorded as owed TO you (لي عند الناس).
 5. v3.9.1 user-wide debts and counted-once wealth probe (checklist item 5).
-   On Home, note `W1` = «إجمالي ثروة المستخدم» / "User total wealth" (screenshot).
+   On Home, **Total wealth** («الثروة الإجمالية») starts collapsed by default in
+   v4.0.0 — verify it is collapsed, then expand it and note `W1` = «إجمالي ثروة
+   المستخدم» / "User total wealth" (screenshot).
    Then switch to `QA Space`, record the extra debt `QA CrossSpace` `1000` SYP
    owed to you, and come back to `Test Wallet`.
-6. Open the Debts screen: `QA Person` (50000, «المساحة: Test Wallet» / "Space:
-   Test Wallet") and `QA CrossSpace` (1000, labelled with `QA Space`) must BOTH be
-   listed; the «كل المساحات» / "All spaces" scope and «إجمالي ديون المستخدم» /
-   "User total debts" must show 51000 (screenshot).
-7. Go back to Home and note `W2` = «إجمالي ثروة المستخدم» / "User total wealth".
+6. Open the **Debts** («الديون») tab: `QA Person` (50000, «المساحة: Test
+   Wallet» / "Space: Test Wallet") and `QA CrossSpace` (1000, labelled with
+   `QA Space`) must BOTH be listed; the «كل المساحات» / "All spaces" scope and
+   «إجمالي ديون المستخدم» / "User total debts" must show 51000 (screenshot).
+7. Go back to Home (expand Total wealth if collapsed) and note `W2` = «إجمالي
+   ثروة المستخدم» / "User total wealth".
    `W2` must equal `W1 + 1000` EXACTLY: `W1 + 2000` means the debt is counted
    twice (P1), `W1` unchanged means it is missing from the user total (P1).
 8. Delete `QA Space` from «المساحات» / "Spaces" (the space deletion must be an
@@ -841,7 +952,7 @@ journey runs on the unified data.
    only `QA Person` 50000 again and Home shows `W1` again, with `Test Wallet` and
    `Test Wallet 2` untouched.
 
-## Step 6 - Transfer & instant search
+## Step 6 - Transfer, filters, chronological order & instant search
 
 1. Move `10000` internally from `Test Wallet` to `Test Wallet 2` (checklist item
    14). In the transfer form, before filling anything, do NOT scroll and look at
@@ -853,8 +964,14 @@ journey runs on the unified data.
    not be completed at all - P0 if it happens again. Then move the `10000` and
    verify both account balances updated correctly and the net stays `+475000` (an
    internal transfer changes no net).
-2. Open the Transactions log and test INSTANT search: results must update as the
-   text changes; no search button may be required. Clear the field between probes.
+2. Open the **Transactions** («الحركات») tab (checklist item 22):
+   - Verify **chronological ordering** (newest transaction first — the transfer,
+     then expense, then income — with accurate timestamps).
+   - Test **time filters** (e.g. Today / Week / Month / All) and **type filters**
+     (All / Income / Expense / Transfer) and verify the list updates accurately,
+     then return to All.
+   - Test **INSTANT search**: results must update as the text changes; no search
+     button may be required. Clear the field between probes.
 3. Arabic personas - paste each probe via the clipboard route and screenshot the
    result of each:
    - `احمد` (plain alef, no hamza) -> must still match the row containing
@@ -906,15 +1023,18 @@ journey runs on the unified data.
    that jumps straight to the system share sheet is a P1 finding, and so is a
    "Close" that shares anyway.
 
-## Step 8 - Home cards, RateCard, Backup, theme audit
+## Step 8 - Simplified Home, redesigned Settings (5 cards), RateCard, Backup & theme audit
 
-1. Collapsible RateCard (WS-E): on Home, below the balance card. Verify it is
-   collapsed by default; its header is a single pressable (accessibilityState
-   expanded); tap -> expands to the prices table + converter; tap again ->
-   collapses; leave Home and come back -> the collapsed/expanded choice persisted.
-   Also open the Settings «أسعار الصرف» / "Exchange rates" section: it must
-   render (rates, last update) without crashing. Stale or last-known rates are
-   fine; invented rates are a bug.
+1. Simplified Home & collapsible RateCard / Total wealth (WS-E, checklist
+   item 23): on Home, verify **Total wealth** («الثروة الإجمالية») and
+   **Exchange rates** («أسعار الصرف» / `RateCard`) both start **collapsed by
+   default**, and **Today's latest transactions** («بطاقة أحدث حركات اليوم»)
+   renders with today's activity. Tap Exchange rates (single pressable header,
+   accessibilityState expanded) -> expands to the prices table + converter; tap
+   again -> collapses; leave Home and come back -> the collapsed/expanded choice
+   persisted. Also open the Settings «أسعار الصرف» / "Exchange rates" section:
+   it must render (rates, last update) without crashing. Stale or last-known
+   rates are fine; invented rates are a bug.
 2. Collapsible Home cards (checklist item 11). Below the main Home cards find
    «تفاصيل إضافية» / "More details" (icon 🧩, summary «توزيع العملات · صافي
    الديون · الحركات المتكررة» / "Currency split · net debts · recurring
@@ -926,21 +1046,17 @@ journey runs on the unified data.
    ▾ arrow must rotate rather than swap glyphs, and in Arabic the arrow must
    still read logically (not mirrored). Screenshot both states, in your persona's
    theme.
-3. Backup section (WS-C): Settings -> «النسخ الاحتياطي» / "Backup". Verify the
-   section renders: the backup list (empty is fine), and the create-backup and
-   restore controls respond. You may start a backup, but do not get stuck in the
-   system file picker: cancel out and note the state.
+3. Redesigned Settings screen (5 collapsible cards, checklist item 21) &
+   Backup section (WS-C): open **Settings** from the Home header and verify the
+   screen has **5 collapsible cards** that expand/collapse cleanly, **zero
+   duplicate sections/items**, and **NO Google Play button/badge** anywhere.
+   Inside Settings -> «النسخ الاحتياطي» / "Backup", verify the backup list
+   (empty is fine) and the create-backup / restore controls respond. You may
+   start a backup, but do not get stuck in the system file picker: cancel out
+   and note the state.
 4. Theme control, both ways. Your persona's theme must match the starting one
    (dark personas: Royal Emerald; light persona: Royal Ivory - the new install
-   default is «حسب النظام» / "System", so the app follows the runner's system
-   night mode). First use the **Home-header ☀️ / 🌙 button**, then the Settings ->
-   «المظهر» / "Appearance" section (System / Light / Dark), and check that:
-   - the header button and the Settings choice agree with each other (one is not
-     stuck while the other changes);
-   - the header button repaints the CURRENT screen instantly, with no restart;
-   - the choice survives a force-stop + relaunch;
-   - every screen you visit (Home, Transactions, Reports, Settings) renders fully
-     in the new theme, including modals (a `PINSetupModal`, a
+   default is «حسب النظام» / 
      `ReportPreviewModal` and a `ThemedConfirmDialog` opened AFTER the switch must
      already wear the new theme);
    then toggle back to your persona's theme.
@@ -1025,12 +1141,15 @@ is never an app bug.
    «المظهر» / "Appearance" choice agree), the language is still your persona's,
    and the «تفاصيل إضافية» / "More details" card is exactly as collapsed or
    expanded as you left it in step 8. Screenshot Home.
-8. Verify the v3.9.3 fixes are still in place after the whole journey: the
-   Budgets card still opens from Home with the budget inside (checklist item 15),
-   the transfer form's «حفظ الحركة» / "Save transaction" is still in the sticky
-   footer (item 14), saving a PIN still shows «الحالة: مفعّل» / "State: enabled"
-   (step 2), and the Settings security summary still names the real auto-lock
-   periods instead of the quarter-hour sentence. Screenshot each one.
+8. Verify the v3.9.3 & v4.0.0 fixes are still in place after the whole journey:
+   the 5 official tabs (`Home · Transactions · Accounts · Debts · Reports`) with
+   Savings inside Accounts, the Budgets card opening from Home with the budget
+   inside (checklist item 15), the transfer form's «حفظ الحركة» / "Save
+   transaction" in the sticky footer (item 14), saving a PIN showing «الحالة:
+   مفعّل» / "State: enabled" (step 2), the Settings 5 collapsible cards with no
+   duplicates or Google Play button (item 21), and the Settings security summary
+   naming the real auto-lock periods instead of the quarter-hour sentence.
+   Screenshot each one.
 
 ## Visual bug report (continuous, all steps)
 
@@ -1049,33 +1168,36 @@ personas:
   the gesture bar. On tablet forms, open the soft keyboard in landscape 1280x800
   and verify the SAVE button stays visible (never hidden under the keyboard).
 - Margin/padding errors, dead space, stretched cards.
-- v3.9.2 surfaces specifically: the Home-header pair **☀️ / 🌙 next to ع / EN**
-  (both 48x48dp, same size and baseline, neither clipped by the title or the
-  brand logo, and the glyph must match the mode it switches TO); the «تفاصيل
-  إضافية» / "More details" collapsible header (summary line not truncated, ▾
-  arrow rotating without mirroring); `PINSetupModal` above the keypad (no field
-  or Save button under the keyboard, on the tablet too); and `ReportPreviewModal`
-  (title, summary and hide-amounts badge readable, buttons reachable above the
-  gesture bar).
-- v3.9.3 surfaces specifically: the transfer screen's sticky footer bar (its top
-  edge must not overlap the last field, its button must not be cut by the gesture
-  bar or the navigation bar, and it must keep the theme background so no content
-  shows through); the split rows and the «+ جزء» / "+ Part" bar (full width, one
-  visual style with the other full-width buttons, the parts' amounts aligned and
-  not clipped at 115%-120% font scale); the Budgets card in its empty state (the
-  summary line «أنشئ أول موازنة شهرية — حدّد سقفاً لأي تصنيف» / "Create your first
-  monthly budget — set a cap for any category" fully readable, not ellipsized);
-  the security state line («الحالة: مفعّل» / "State: enabled") and the summary
-  sentence; and the debt amount field, which must render `50,000`, `٥٠٬٠٠٠` and a
-  pasted amount with invisible marks the same way (no stray glyphs, no reversed
-  digits).
+- v3.9.2 / v3.9.3 surfaces: the Home-header pair **☀️ / 🌙 next to ع / EN**;
+  «تفاصيل إضافية» / "More details" collapsible header; `PINSetupModal` above
+  the keypad; `ReportPreviewModal`; the transfer screen's sticky footer bar;
+  split rows and the «+ جزء» / "+ Part" bar (full width, one visual style,
+  not clipped at 115%-120% font scale); the Budgets card empty state; the
+  security state line («الحالة: مفعّل» / "State: enabled") and summary
+  sentence; and the debt amount field rendering `50,000`, `٥٠٬٠٠٠` and
+  invisible marks cleanly.
+- v4.0.0 surfaces specifically:
+  - **5 official tabs & integrated Savings**: `الرئيسية · الحركات · الحسابات ·
+    الديون · التقارير` (`Home · Transactions · Accounts · Debts · Reports`),
+    with Savings & Goals («المدخرات والأهداف») inside Accounts and NO standalone
+    Savings tab;
+  - **Arabic currency order**: `0 ل.س` / `+475000 ل.س`, NEVER `ل.س 0` or
+    `ل.س ل.س`;
+  - **Arabic number-word spacing**: `0 حساب`, `1 مساحة`, `0 حركة`, NEVER glued
+    together without spaces;
+  - **Redesigned Settings**: 5 collapsible cards, zero duplicates, NO Google
+    Play button/badge;
+  - **Transactions screen**: instant search, time filters, type filters, and
+    chronological ordering;
+  - **Simplified Home**: Total wealth and Exchange rates collapsed by default,
+    plus Today's latest transactions card («بطاقة أحدث حركات اليوم»).
 - Tablet only: navigation rail (right edge in Arabic, LEFT edge in English; 80dp
   icon rail at 600-767dp, 228dp rail with gold active state at >= 768dp;
-  landscape 1280x800 is "expanded", so rail + master-detail are expected);
-  master-detail panes on Transactions, Accounts and Debts — list `~38%` /
-  detail `~62%` (masterRatio 0.38; report any 42/58 or single-pane-only layout
-  as a defect), separator between, detail placeholder when nothing is selected;
-  no double scroll; content capped by the max width.
+  landscape 1280x800 is "expanded", so rail + master-detail are expected) with
+  the 5 official destinations; master-detail panes on Transactions, Accounts
+  and Debts — list `~38%` / detail `~62%` (masterRatio 0.38; report any 42/58 or
+  single-pane-only layout as a defect), separator between, detail placeholder
+  when nothing is selected; no double scroll; content capped by the max width.
 
 Classify every finding:
 
@@ -1096,8 +1218,8 @@ Write both files with the Write tool (writing through the shell is blocked).
 1. `results/<persona>/report.md`
    - 5-line summary with the device (persona id, device name, API level, font
      scale, theme, language) and the app version you observed (Settings
-     footer: expected 3.9.3 / versionCode 18 - report any other version).
-   - The mandatory "v3.9.3 checklist" table: items 1-17 above, PASS or FAIL for
+     footer: expected 4.0.0 - report any other version).
+   - The mandatory "v4.0.0 checklist" table: items 1-23 above, PASS or FAIL for
      each, and the screenshot numbers that prove it.
    - Step completion table: steps 1-10, done/blocked, screenshot range.
    - Issues, most severe first. For each: P-class + severity, screenshot number(s),

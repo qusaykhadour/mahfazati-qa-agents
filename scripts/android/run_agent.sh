@@ -186,37 +186,71 @@ case "${MAP:-none}" in
     ECR_ACTION_LOG="$PWD/results/$PERSONA/actions.tsv"
     export ECR_ACTION_LOG
     : > "$ECR_ACTION_LOG"
-    # Smart retry: two provider answers deserve another attempt, and ONLY while the
-    # agent has done no work yet (empty action log), so a retry never replays taps:
-    #   503 overloaded_error - too many agents at once (max-parallel: 3)
-    #   429 Too Many Requests - the free tier rate limit or daily quota (OpenRouter:
-    #       ~20 requests/minute, ~50/day) hit by this leg or by the parallel ones
-    # The wait is exponential (30s, 60s, 120s, capped at 300s) AND jittered: a
-    # random 0..AGENT_RETRY_JITTER extra seconds (default 15) on top of it, so the
-    # three parallel legs never wake up in the same second and re-hit the same
-    # quota together (a fixed delay turns 3 failed legs into 3 synchronized ones).
+    # Vision Fallback Chain + Smart Retry: ONLY while the agent has done no UI
+    # work yet (taps == 0, empty $ECR_ACTION_LOG), so a fallback or retry never
+    # replays taps on the emulator:
+    #   429 Too Many Requests - free tier rate limit / daily quota
+    #   503 overloaded_error - provider overloaded
+    #   no endpoints - upstream free model has no active endpoints
+    # When AGENT_MODEL_FALLBACKS is set (comma-separated), switch to the next
+    # vision model after a short wait (15s + 0..10s jitter). Once all fallback
+    # models are tried, fall back to exponential backoff for AGENT_RETRIES.
+    MODEL_CHAIN=()
+    PRIMARY_MODEL="${MODEL:-sonnet}"
+    MODEL_CHAIN+=("$PRIMARY_MODEL")
+    if [ -n "${AGENT_MODEL_FALLBACKS:-}" ]; then
+      IFS=',' read -ra _fb_items <<< "$AGENT_MODEL_FALLBACKS"
+      for _fb in "${_fb_items[@]}"; do
+        _fb="${_fb#"${_fb%%[![:space:]]*}"}"
+        _fb="${_fb%"${_fb##*[![:space:]]}"}"
+        [ -z "$_fb" ] && continue
+        _seen=0
+        for _m in "${MODEL_CHAIN[@]}"; do
+          [ "$_m" = "$_fb" ] && { _seen=1; break; }
+        done
+        [ "$_seen" -eq 0 ] && MODEL_CHAIN+=("$_fb")
+      done
+    fi
+    MODEL_IDX=0
+    MODEL_COUNT=${#MODEL_CHAIN[@]}
+
     TRIES=$(( ${AGENT_RETRIES:-0} + 1 )); ATTEMPT=1; WAIT=30; JITTER_MAX=${AGENT_RETRY_JITTER:-15}
-    # 429 / "Too Many Requests" / any rate-limit wording, or 503 / overloaded. The
-    # digits are matched with explicit boundaries so a timestamp, a duration or a
-    # byte count in the log can never be mistaken for a rate-limit answer.
+    FALLBACK_WAIT=${AGENT_FALLBACK_WAIT:-15}; FALLBACK_JITTER_MAX=${AGENT_FALLBACK_JITTER:-10}
+    # 429 / "Too Many Requests" / rate-limit, 503 / overloaded, or "no endpoints".
+    # Digits are matched with explicit boundaries so a timestamp, duration or byte
+    # count in the log can never be mistaken for an HTTP status code.
     is_retryable() {
       grep -qiE 'too many requests|rate.?limit|(^|[^0-9])429([^0-9]|$)' results/agent-errors.txt results/agent-output.json 2>/dev/null && return 0
-      grep -qiE 'overloaded_error|overloaded|(^|[^0-9])503([^0-9]|$)' results/agent-errors.txt results/agent-output.json 2>/dev/null
+      grep -qiE 'overloaded_error|overloaded|(^|[^0-9])503([^0-9]|$)' results/agent-errors.txt results/agent-output.json 2>/dev/null && return 0
+      grep -qiE 'no[[:space:]]+endpoints' results/agent-errors.txt results/agent-output.json 2>/dev/null
     }
     while :; do
+      CURRENT_MODEL="${MODEL_CHAIN[$MODEL_IDX]}"
       PATH="$PWD/scripts/android/shim:$PATH" claude -p "Read $BRIEF and personas.json, then do the mission until the final report. PERSONA=$PERSONA PLATFORM=android APP_ID=$APP_ID. $SETTINGS Report anything that does not fit this screen (cut text, off-screen buttons, broken layout)." \
-        --model "${MODEL:-sonnet}" --max-turns 400 --output-format json --tools "$AGENT_TOOLS" --allowedTools "$ALLOWED" \
+        --model "$CURRENT_MODEL" --max-turns 400 --output-format json --tools "$AGENT_TOOLS" --allowedTools "$ALLOWED" \
         > results/agent-output.json 2> results/agent-errors.txt
       CODE=$?
-      if [ "$CODE" -eq 0 ] || [ "$ATTEMPT" -ge "$TRIES" ]; then break; fi
+      if [ "$CODE" -eq 0 ] && { [ -s "$ECR_ACTION_LOG" ] || ! is_retryable; }; then break; fi
       if ! is_retryable; then break; fi
-      if [ -s ECR_ACTION_LOG ]; then
-        echo "429 Too Many Requests / 503 overloaded_error after actions were taken: not retried (a retry would replay taps)"
+      if [ -s "$ECR_ACTION_LOG" ]; then
+        echo "429 / 503 / no endpoints after actions were taken (taps > 0): not retried (a retry would replay taps)"
         break
       fi
+      if [ $(( MODEL_IDX + 1 )) -lt "$MODEL_COUNT" ]; then
+        MODEL_IDX=$(( MODEL_IDX + 1 ))
+        NEXT_MODEL="${MODEL_CHAIN[$MODEL_IDX]}"
+        JITTER=$(( RANDOM % (FALLBACK_JITTER_MAX + 1) ))
+        SLEEP=$(( FALLBACK_WAIT + JITTER ))
+        echo "429 / 503 / no endpoints on $CURRENT_MODEL (taps == 0): switching to fallback model $NEXT_MODEL in ${SLEEP}s (${FALLBACK_WAIT}s + ${JITTER}s jitter)"
+        sleep "$SLEEP"
+        export MODEL="$NEXT_MODEL"
+        source scripts/llm_env.sh || exit 1
+        continue
+      fi
+      if [ "$ATTEMPT" -ge "$TRIES" ]; then break; fi
       JITTER=$(( RANDOM % (JITTER_MAX + 1) ))
       SLEEP=$(( WAIT + JITTER ))
-      echo "429 Too Many Requests / 503 overloaded_error (attempt $ATTEMPT/$TRIES): retrying in ${SLEEP}s (${WAIT}s backoff + ${JITTER}s jitter)"
+      echo "429 Too Many Requests / 503 overloaded_error / no endpoints (attempt $ATTEMPT/$TRIES on $CURRENT_MODEL): retrying in ${SLEEP}s (${WAIT}s backoff + ${JITTER}s jitter)"
       sleep "$SLEEP"
       WAIT=$(( WAIT * 2 )); [ "$WAIT" -gt 300 ] && WAIT=300
       ATTEMPT=$(( ATTEMPT + 1 ))

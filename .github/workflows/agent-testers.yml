@@ -415,12 +415,11 @@ jobs:
       # fail-fast: false -> one persona that dies (429, dead key, flaky boot) never
       # cancels the other legs; every persona always produces its own report.
       fail-fast: false
-      # 3 agents at once. The free provider allows ~20 requests/minute and ~50/day:
-      # launching all eight personas at the same second made them race for the same
-      # quota and bail out with 429 Too Many Requests. Three legs, staggered by the
-      # "sleep 15" of the run step, stay under the RPM ceiling while still finishing
-      # the matrix in three waves instead of one leg at a time.
-      max-parallel: 3
+      # 2 agents at once. The free provider allows ~20 requests/minute and ~50/day:
+      # launching multiple personas in the same second made them race for the same
+      # quota and bail out with 429 Too Many Requests. Two legs, staggered by a
+      # random sleep in the run step plus AGENT_MODEL_FALLBACKS, reduce burst load.
+      max-parallel: 2
       matrix:
         include: ${{ fromJSON(needs.plan.outputs.android) }}
     steps:
@@ -521,6 +520,7 @@ jobs:
           APP_ID: ${{ inputs.app_id }}
           BRIEF: ${{ inputs.bug_report != '' && inputs.brief == 'AGENT_BRIEF.md' && 'briefs/reproduce.md' || inputs.brief }}
           MODEL: ${{ inputs.model }}
+          AGENT_MODEL_FALLBACKS: "google/gemma-4-26b-a4b-it:free,google/gemma-4-31b-it:free,nvidia/nemotron-nano-12b-v2-vl:free,qwen/qwen2.5-vl-32b-instruct:free,openrouter/free"
           # a custom provider: the input wins, else the repo variable set once for every run
           LLM_BASE_URL: ${{ inputs.llm_base_url || vars.LLM_BASE_URL }}
           LLM_API_KEY: ${{ (inputs.replay_traces == '' || inputs.repair != '') && secrets.LLM_API_KEY || '' }}
@@ -549,10 +549,10 @@ jobs:
           # explicit 1280x800@240 tablet dimensions. No-op otherwise.
           pre-emulator-launch-script: bash scripts/android/patch_lcd_config.sh
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -dns-server 127.0.0.1
-          # sleep 15 before the agent invocation: staggers model requests across
-          # parallel matrix legs (OpenRouter free tier is only 20 requests/minute).
-          # AGENT_RETRIES: a 503 overloaded_error is retried with exponential backoff.
-          script: sleep 15 && AGENT_RETRIES=3 bash scripts/android/run_agent.sh
+          # Random delay before the agent invocation: staggers model requests across
+          # parallel matrix legs to avoid simultaneous OpenRouter burst collisions.
+          # AGENT_RETRIES + AGENT_MODEL_FALLBACKS handle 429 / 503 / no endpoints while taps == 0.
+          script: sleep $((RANDOM % 20)) && AGENT_RETRIES=3 bash scripts/android/run_agent.sh
 
       # Counts, durations, hashes and step ids only: no text of the app, no typed text
       - name: Replays, public (replay_traces)
