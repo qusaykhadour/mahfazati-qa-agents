@@ -1,9 +1,7 @@
 # ANDROID-ONLY RUN: iOS (macOS) and web jobs are disabled below to save
 # OpenRouter free-tier quota and runner minutes. The APK is downloaded, not built:
-# first the x86_64 CI artifact of qusaykhadour/mahfazati (the emulator here is
-# x86_64), then the public release v3.9.1 as a fallback - see build-android below.
-# One click: build the app for Android and iOS, then give one emulator or
-# simulator to each persona, each driven by a headless Claude Code agent.
+# F4 downloads only the QA build of qusaykhadour/mahfazati at v4.4.0.
+# The pinned source tests and installed APK are checked separately.
 # Everything readable (build logs, screenshots, reports) is encrypted with
 # results_public.pem before upload, because logs of a public repo are public.
 # Decrypt on your machine with: bash scripts/collect.sh <run id>
@@ -14,7 +12,7 @@ on:
     inputs:
       android_personas:
         description: Android personas from personas.json (comma-separated, all = every Android persona, none = skip Android)
-        # This repo's personas.json defines: ar-phone-dark, ar-tablet-redmipad2, en-phone-light
+        # Eight Android personas: ar/en x phone/tablet x dark/light.
         default: "all"
       ios_personas:
         description: iOS personas from personas.json (comma-separated, all = every iOS persona, none = skip iOS)
@@ -31,7 +29,7 @@ on:
         default: demo-app
       app_id:
         description: Android package / iOS bundle id (if a platform uses another id, the one inside its built app is used)
-        default: com.example.tinytodo
+        default: com.mahfazati.app
       framework:
         description: auto, flutter, expo, react-native, capacitor, nativescript, kmp, native or maui
         default: auto
@@ -206,13 +204,25 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     outputs:
-      app_commit: ${{ steps.app_source.outputs.commit || github.sha }}
+      app_commit: ${{ steps.f4_source.outputs.commit || steps.app_source.outputs.commit || github.sha }}
       apk_sha256: ${{ steps.built.outputs.apk_sha256 }}
     steps:
       - uses: actions/checkout@v4
+      - name: Require pinned inputs for the F4 journey
+        if: inputs.brief == 'AGENT_BRIEF.md' && (inputs.android_build != '' || inputs.app_id != 'com.mahfazati.app')
+        run: exit 1
+      - uses: actions/checkout@v4
+        id: f4_source
+        if: inputs.android_build == ''
+        with:
+          repository: qusaykhadour/mahfazati
+          ref: refs/tags/v4.4.0
+          token: ${{ secrets.MAHFAZATI_REPO_TOKEN || github.token }}
+          persist-credentials: false
+          path: f4-app
       - uses: actions/checkout@v4
         id: app_source
-        if: inputs.source_repo != ''
+        if: inputs.android_build != '' && inputs.source_repo != ''
         with:
           repository: ${{ inputs.source_repo }}
           ref: ${{ inputs.ref }}
@@ -220,7 +230,17 @@ jobs:
           path: src
           persist-credentials: false
       - uses: actions/setup-node@v4
-        with: { node-version: 20 }
+        with: { node-version: 22 }
+      - name: Check F4 matrix and evidence gates
+        if: inputs.android_build == ''
+        run: python3 -m unittest discover -s tests -p test_f4.py -v
+      - name: F4 source and fault-injection proofs
+        if: inputs.android_build == ''
+        run: |
+          python3 scripts/f4.py source f4-app
+          npm ci --prefix f4-app
+          npm --prefix f4-app test -- --maxWorkers=2 --detectOpenHandles --json --outputFile="$RUNNER_TEMP/f4.json"
+          python3 scripts/f4.py jest "$RUNNER_TEMP/f4.json"
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: "17" }
       - uses: gradle/actions/setup-gradle@v4   # Gradle cache between runs
@@ -230,94 +250,14 @@ jobs:
           path: ~/.npm
           key: npm-android-${{ hashFiles('**/package-lock.json') }}
           restore-keys: npm-android-
-      # APK sourcing: the app is not built here, it is downloaded. Two sources, in order:
-      #  1. PRIMARY - the CI artifact "mahfazati-qa-x86_64-apk", uploaded by the manual
-      #     "qa-x86_64-apk" job of qusaykhadour/mahfazati (dispatch it with
-      #     build_qa_apk=true). It holds one file, "mahfazati-qa-x86_64.apk", built with
-      #     -PreactNativeArchitectures=arm64-v8a,x86_64: the only package the x86_64
-      #     emulator of the "android" job below can run.
-      #  2. FALLBACK - the public release v3.9.1 of the same repo, as before. That package
-      #     also ships arm64-v8a + armeabi-v7a native libs only (checked on the v3.9.1
-      #     asset, 2026-12-13), so the ABI gate in step 3
-      #     fails on purpose with instructions instead of letting the app die at launch
-      #     ("couldn't find DSO to load: libreactnative.so") on every persona.
-      # Reading another repository's artifact needs a token that may see it: the
-      # MAHFAZATI_REPO_TOKEN secret, else github.token, which is scoped to THIS repo and
-      # is refused with 403/404 there. A refusal is a warning, never a step failure.
-      # Setting the android_build input restores the template's build/prebuilt path
-      # (keep-apk.yml documents it).
-      - name: Download APK (x86_64 CI artifact, else release v3.9.1)
+      - name: Download the pinned Mahfazati QA artifact
         if: inputs.android_build == ''
         env:
           GH_TOKEN: ${{ secrets.MAHFAZATI_REPO_TOKEN || github.token }}
-        run: |
-          set -euo pipefail
-          APP_REPO=qusaykhadour/mahfazati
-          ARTIFACT_NAME=mahfazati-qa-x86_64-apk
-          ARTIFACT_FILE=mahfazati-qa-x86_64.apk
-          RELEASE_TAG=v3.9.1
-          APK=""
-
-          # 1) PRIMARY: the newest unexpired artifact of that name (list is newest-first)
-          mkdir -p qa-apk
-          HTTP=$(curl -sS -o qa-apk/artifacts.json -w '%{http_code}' \
-            -H "Accept: application/vnd.github+json" \
-            -H "Authorization: Bearer $GH_TOKEN" \
-            "https://api.github.com/repos/$APP_REPO/actions/artifacts?name=$ARTIFACT_NAME&per_page=20" || true)
-          # .artifacts is the list shape; a missing/invalid body simply yields no match
-          MATCH=$(jq -r --arg n "$ARTIFACT_NAME" '
-            (.artifacts // [] | map(select(.name == $n and (.expired // false) == false))
-              | sort_by(.created_at // "") | reverse | .[0] // empty
-              | "\(.id) \(.archive_download_url)")' qa-apk/artifacts.json || true)
-          if [ -n "$MATCH" ]; then
-            echo "CI artifact $ARTIFACT_NAME: id ${MATCH%% *} (HTTP $HTTP) - downloading"
-            # -L follows the redirect to the signed blob URL the API answers with
-            if curl -fsSL -o qa-apk/artifact.zip \
-                 -H "Accept: application/vnd.github+json" \
-                 -H "Authorization: Bearer $GH_TOKEN" "${MATCH#* }" && unzip -oq qa-apk/artifact.zip -d qa-apk/unzipped; then
-              # contract: one file named $ARTIFACT_FILE; a lone *.apk is accepted as well
-              APK=$(find qa-apk/unzipped -type f -name "$ARTIFACT_FILE" | head -1 || true)
-              if [ -z "$APK" ] && [ "$(find qa-apk/unzipped -type f -name '*.apk' | wc -l)" -eq 1 ]; then
-                APK=$(find qa-apk/unzipped -type f -name '*.apk' | head -1 || true)
-              fi
-            fi
-            [ -n "$APK" ] || echo "::warning::artifact $ARTIFACT_NAME could not be downloaded or held no .apk - falling back to release $RELEASE_TAG"
-          else
-            echo "::warning::no unexpired artifact named $ARTIFACT_NAME in $APP_REPO (HTTP $HTTP): the cross-repo read needs a MAHFAZATI_REPO_TOKEN secret in this repo, its own token is refused with 403/404 - falling back to release $RELEASE_TAG"
-            head -c 300 qa-apk/artifacts.json 2>/dev/null || true
-            echo
-          fi
-
-          # 2) FALLBACK: release $RELEASE_TAG, kept exactly as it was (gh CLI, then the
-          #    Releases API + curl). It runs only when the artifact gave no APK.
-          if [ -z "$APK" ]; then
-            gh release download "$RELEASE_TAG" --repo "$APP_REPO" --pattern "*.apk" --clobber || true
-            APK=$(find . -maxdepth 1 -name '*.apk' | head -1 || true)
-            if [ -z "$APK" ]; then
-              URL=$(curl -fsSL -H "Accept: application/vnd.github+json" -H "Authorization: Bearer $GH_TOKEN" \
-                "https://api.github.com/repos/$APP_REPO/releases/tags/$RELEASE_TAG" \
-                | jq -r '[.assets[] | select(.name | endswith(".apk")) | .browser_download_url][0] // empty')
-              [ -n "$URL" ] || { echo "::error::no .apk from the artifact $ARTIFACT_NAME and none in release $RELEASE_TAG of $APP_REPO"; exit 1; }
-              curl -fsSL -o downloaded.apk "$URL"
-              APK=downloaded.apk
-            fi
-          fi
-          mv "$APK" app.apk
-
-          # 3) MANDATORY ABI gate, before anything downstream touches app.apk: the
-          #    emulator runs "arch: x86_64", so the package must carry the x86_64 JNI lib.
-          #    The listing is read once into a variable: with "set -o pipefail" a
-          #    "unzip -l app.apk | grep -q ..." can report a false miss, because grep -q
-          #    exits at the first match and unzip then dies on a closed pipe (SIGPIPE).
-          LIST=$(unzip -l app.apk)
-          if ! grep -q "lib/x86_64/libreactnative.so" <<<"$LIST"; then
-            echo "::error::app.apk carries no x86_64 native library (lib/x86_64/libreactnative.so): the x86_64 emulator cannot load it, so the app would crash at launch on every persona"
-            echo "--- ABIs actually present in app.apk ---"
-            grep -o 'lib/[^/]*/' <<<"$LIST" | sort -u || true
-            echo "Fix: dispatch the qa-x86_64-apk workflow in $APP_REPO with build_qa_apk=true (it uploads the artifact $ARTIFACT_NAME, built with -PreactNativeArchitectures=arm64-v8a,x86_64), then re-run this workflow. If the artifact read above was refused, also add a MAHFAZATI_REPO_TOKEN secret to this repo so the cross-repo artifact download can be authorised."
-            exit 1
-          fi
-          echo "Downloaded APK: $(sha256sum app.apk)"
+        run: python3 scripts/f4.py download
+      - name: Verify package, version, target SDK, permissions and emulator ABI
+        if: inputs.android_build == ''
+        run: python3 scripts/f4.py apk
       - name: Build APK (any framework, log kept private)
         if: inputs.android_build != ''
         env:
@@ -332,9 +272,9 @@ jobs:
       - name: What was built
         id: built
         env:
-          SOURCE: ${{ inputs.source_repo || github.repository }}
-          REF: ${{ inputs.ref }}
-          COMMIT: ${{ steps.app_source.outputs.commit || github.sha }}
+          SOURCE: ${{ steps.f4_source.outputs.commit && 'qusaykhadour/mahfazati' || inputs.source_repo || github.repository }}
+          REF: ${{ steps.f4_source.outputs.commit && 'v4.4.0' || inputs.ref }}
+          COMMIT: ${{ steps.f4_source.outputs.commit || steps.app_source.outputs.commit || github.sha }}
         run: |
           SHA=$(sha256sum app.apk | cut -d' ' -f1)
           echo "apk_sha256=$SHA" >> "$GITHUB_OUTPUT"
@@ -430,6 +370,10 @@ jobs:
       - name: Decrypt APK
         env: { ARTIFACT_PASSPHRASE: "${{ secrets.ARTIFACT_PASSPHRASE }}" }
         run: openssl enc -d -aes-256-cbc -pbkdf2 -in app.apk.enc -out app.apk -pass env:ARTIFACT_PASSPHRASE
+      - name: Match emulator input to the verified APK
+        env:
+          EXPECTED: ${{ needs.build-android.outputs.apk_sha256 }}
+        run: python3 -c "import hashlib, os, pathlib, sys; sys.exit(hashlib.sha256(pathlib.Path('app.apk').read_bytes()).hexdigest() != os.environ['EXPECTED'])"
       - run: pip install -q pillow && npm install -g --silent @anthropic-ai/claude-code
 
       # The emulator resolves DNS through the host (-dns-server 127.0.0.1):
@@ -452,13 +396,13 @@ jobs:
             echo "patch_lcd=false" >> "$GITHUB_OUTPUT"
             echo "Device profile '$WANTED' is available on this runner - used as-is." >> "$GITHUB_STEP_SUMMARY"
           else
-            # Never drop a tablet persona onto a phone profile (the old pixel_6 fallback
-            # silently changed the device under test). Empty profile -> the action creates
-            # the AVD with default hardware (no --device), and patch_lcd_config.sh below
-            # writes the explicit 1280x800@240 tablet dimensions into its config.ini.
+            if [ "$WANTED" != pixel_tablet ]; then
+              echo "::error::Requested phone profile unavailable"
+              exit 1
+            fi
             echo "profile=" >> "$GITHUB_OUTPUT"
             echo "patch_lcd=true" >> "$GITHUB_OUTPUT"
-            echo "::warning::device profile '$WANTED' is missing on this runner - AVD created with default hardware + explicit 1280x800@240 config.ini patch (no pixel_6 fallback)" >> "$GITHUB_STEP_SUMMARY"
+            echo "Using explicit 1280x800 tablet geometry" >> "$GITHUB_STEP_SUMMARY"
           fi
 
       - name: Enable KVM
@@ -533,8 +477,8 @@ jobs:
           REPAIR: ${{ inputs.repair }}
           REPLAY_CLOSED_GROUP: ${{ inputs.replay_traces != '' && 'noinet' || '' }}
           REPLAY_PARAMS: ${{ inputs.replay_traces != '' && secrets.REPLAY_PARAMS || '' }}
-          APP_SOURCE: ${{ inputs.source_repo || github.repository }}
-          APP_REF: ${{ inputs.ref }}
+          APP_SOURCE: ${{ inputs.android_build == '' && 'qusaykhadour/mahfazati' || inputs.source_repo || github.repository }}
+          APP_REF: ${{ inputs.android_build == '' && 'v4.4.0' || inputs.ref }}
           APP_COMMIT: ${{ needs.build-android.outputs.app_commit }}
           LCD_PATCH: ${{ steps.profile.outputs.patch_lcd }}
         with:
@@ -546,7 +490,7 @@ jobs:
           disable-animations: true
           # Runs after AVD creation, before boot: when the wanted device profile
           # (pixel_tablet) is missing on the runner, rewrites config.ini with the
-          # explicit 1280x800@240 tablet dimensions. No-op otherwise.
+          # explicit 1280x800@160 tablet dimensions. No-op otherwise.
           pre-emulator-launch-script: bash scripts/android/patch_lcd_config.sh
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -dns-server 127.0.0.1
           # Random delay before the agent invocation: staggers model requests across

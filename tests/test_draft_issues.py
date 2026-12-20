@@ -49,9 +49,15 @@ class DraftIssuesEndToEnd(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.root = Path(self.tmp.name)
+        # Reproduce historical Android + iOS reports independently of the live F4 matrix.
+        self.scripts = self.root / "scripts"
+        self.scripts.mkdir()
+        for name in ("summarize.py", "draft_issues.py"):
+            (self.scripts / name).write_bytes((ROOT / "scripts" / name).read_bytes())
+        (self.root / "personas.json").write_bytes((ROOT / "tests/fixtures/platforms/personas.json").read_bytes())
         self.run_dir = self.root / "run-123"
         write_run(self.run_dir, RUN_FINDINGS)
-        proc = subprocess.run([sys.executable, str(ROOT / "scripts/summarize.py"), str(self.run_dir)],
+        proc = subprocess.run([sys.executable, str(self.scripts / "summarize.py"), str(self.run_dir)],
                               env=dict(os.environ, SUMMARY_GROUPING="0"), capture_output=True, text=True, check=True)
         self.summary_path = self.run_dir / "SUMMARY.md"
         self.summary_path.write_text(proc.stdout, encoding="utf-8")
@@ -69,7 +75,7 @@ class DraftIssuesEndToEnd(unittest.TestCase):
 
     def run_cli(self, *cli_args, stdin_text="", env_extra=None, cwd=None):
         env = dict(self.env, **(env_extra or {}))
-        return subprocess.run([sys.executable, str(ROOT / "scripts/draft_issues.py"), *cli_args],
+        return subprocess.run([sys.executable, str(self.scripts / "draft_issues.py"), *cli_args],
                               input=stdin_text, env=env, cwd=cwd, capture_output=True, text=True)
 
     def read_gh_calls(self):

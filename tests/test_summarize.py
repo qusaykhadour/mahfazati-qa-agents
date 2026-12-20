@@ -173,6 +173,10 @@ class Reproduction(unittest.TestCase):
     """A run with bug_report: each persona answers whether it reproduced the bug."""
 
     def setUp(self):
+        fixture = Path(__file__).parent / "fixtures/platforms/scripts/summarize.py"
+        location = mock.patch.object(summarize, "__file__", str(fixture))
+        location.start()
+        self.addCleanup(location.stop)
         self.tmp = tempfile.TemporaryDirectory()
         write_run(self.tmp.name, {
             "anna": {"reproduced": "no", "evidence": ["09"], "note": "Every tab opens", "issues": []},

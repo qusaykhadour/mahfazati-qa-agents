@@ -6,18 +6,7 @@
 set -uo pipefail
 adb wait-for-device
 mkdir -p "results/$PERSONA"
-# 0. Tablets (pixel_tablet, Redmi Pad 2 emulation) must really run in landscape
-# 1280x800: a portrait boot breaks the navigation rail and master-detail audit.
-# Lock the rotation (accelerometer off, user_rotation 1 = 90 degrees) right after
-# boot, before the app is installed or launched.
-case "${DEVICE:-}" in
-  *[Tt]ablet*)
-    adb shell settings put system accelerometer_rotation 0
-    adb shell settings put system user_rotation 1
-    sleep 3
-    echo "Tablet rotation locked to landscape (accelerometer_rotation=0, user_rotation=1), screen: $(adb shell wm size | tr -d '\r')"
-    ;;
-esac
+# Apply the F4 display profile after any locale-triggered Android restart.
 # 1. Blocked hosts must not resolve to a real IP from inside the emulator
 for h in $BLOCK_HOSTS; do
   ip=$(adb shell ping -c 1 -W 2 "$h" 2>&1 | head -1 | grep -oE '\(([0-9]{1,3}\.){3}[0-9]{1,3}\)' | tr -d '()')
@@ -30,9 +19,15 @@ if [ "$(adb shell getprop persist.sys.locale | tr -d '\r')" != "$LOCALE" ]; then
   for i in $(seq 1 60); do [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ] && break; sleep 3; done
 fi
 # 3. App + persona settings. The package inside the APK wins over app_id
+if [ "${BRIEF:-}" = AGENT_BRIEF.md ]; then
+  python3 scripts/f4.py display "$PERSONA" || exit 1
+fi
 # (which may be the iOS bundle id)
 AAPT2=$(ls "${ANDROID_HOME:-/usr/local/lib/android/sdk}"/build-tools/*/aapt2 2>/dev/null | sort -V | tail -1)
 PKG=$([ -n "$AAPT2" ] && "$AAPT2" dump packagename app.apk 2>/dev/null | tr -d '\r')
+if [ "${BRIEF:-}" = AGENT_BRIEF.md ] && [ "$PKG" != com.mahfazati.app ]; then
+  echo "::error::F4 package mismatch"; exit 1
+fi
 if [ -n "$PKG" ] && [ "$PKG" != "$APP_ID" ]; then echo "Package read from the APK (differs from app_id)"; APP_ID=$PKG; fi
 export APP_ID
 # The package string comes from the APK (an attacker-controlled artifact) and is passed to
@@ -40,7 +35,7 @@ export APP_ID
 # named `x; id` would run `id` on the emulator, as root when `adb root` ran above.
 # scripts/device_state.py already refuses such a value; the same rule applies here.
 case "$APP_ID" in ""|*[!A-Za-z0-9._-]*) echo "::error::invalid app id from the APK or app_id: refusing to pass it to adb"; exit 1 ;; esac
-adb install -r -g app.apk || adb install -r app.apk
+adb install -r -g app.apk || adb install -r app.apk || exit 1
 adb shell settings put system font_scale "${FONT_SCALE:-1.0}"
 [ "${THEME:-light}" = dark ] && adb shell cmd uimode night yes
 # High contrast text and color blindness filter. Animations are already off on every emulator (disable-animations in the workflow).
@@ -265,6 +260,9 @@ case "${MAP:-none}" in
       stop_recording   # keep the video of a failed run, then fail the job
       echo "::error::Agent failed or took zero UI actions (exit $CODE)"
       exit 1
+    fi
+    if [ "${BRIEF:-}" = AGENT_BRIEF.md ]; then
+      python3 scripts/f4.py report "$PERSONA" || { stop_recording; exit 1; }
     fi
     python3 scripts/ecr_trace.py "results/$PERSONA" --persona "$PERSONA" --app-id "$APP_ID" --agent-output results/agent-output.json || true   # never fails the run
     # When traces are kept for this persona and app (traces/<app>/<persona>/): did the agent reach their last screen?

@@ -1,3 +1,50 @@
+# Mahfazati F4 · v4.4.0 (versionCode 30)
+
+This fork tests [Mahfazati v4.4.0](https://github.com/qusaykhadour/mahfazati/tree/v4.4.0)
+at 41cd5a705b57c56d2896ef8b2980792b914a939b. The [release contract](f4.json)
+targets com.mahfazati.app, Android target SDK 36, 1,806 passing tests across
+113 suites, zero skips and 1,342 matching keys per language.
+
+## Cloud run
+
+1. Dispatch the app's CI at v4.4.0 with build_qa_apk=true. Wait for a successful
+   run containing mahfazati-qa-x86_64-apk. The lab needs read access to that
+   repository's contents and Actions artifacts. Expired or unrelated builds do
+   not qualify. There is no public release fallback.
+2. Run Agent testers with default inputs. Keep Android personas set to all,
+   the default brief, and custom build, map and replay modes off. Subsets are
+   diagnostic only. The source checks run before installation. Verify the
+   upstream run ID, source commit and APK SHA-256 in the workflow summary.
+3. Review all eight encrypted reports. Each language (Arabic RTL and English
+   LTR) runs in both themes on Android 16. The phone is 390x844dp at 480dpi.
+   The Redmi Pad 2 simulation uses a tablet AVD at 1280x800 pixels, 160dpi,
+   with a portrait rotation check. This does not certify physical hardware.
+4. Follow [Step 10 and the evidence format](AGENT_BRIEF.md). A failed,
+   missing, blocked or duplicate F4 row fails that leg. The checker validates
+   reported header bounds and image dimensions. Review screenshots for actual
+   clipping, Arabic diacritics, sidebar placement and excess padding. Confirm
+   each 200 → 170 payment leaves 30 paid after restart. Check both workspaces
+   after restore and PIN removal cancellation. Source tests separately inject
+   interrupted journal writes, invalid restores and PIN removal failures.
+   UI observations and source proofs must both pass for a complete F4 run.
+
+## Local validation
+
+Run the offline suite with `python3 -m unittest discover -s tests -v` on
+Linux (or via a Linux Python runtime on Windows). The three optional web
+browser tests need Playwright, Chromium, WebKit and WEB_BROWSER_TEST=1.
+Use `python3 scripts/f4.py source ../Mahfazati` to validate the tagged
+checkout and `python3 scripts/f4.py jest <result.json>` for Jest JSON.
+The live matrix is Android-only. Historical cross-platform test data stays
+in [test fixtures](tests/fixtures/platforms/personas.json).
+
+---
+
+## Upstream template documentation
+
+The examples below describe the generic upstream project. The F4 settings
+above take precedence for this fork.
+
 <div align="center">
 
 <img src="assets/logo.svg" alt="" width="96" height="96">

@@ -1,21 +1,23 @@
-# Mission: test Mahfazati v4.0.0 (Arabic-first offline personal finance, Expo/React Native)
+# Mission: test Mahfazati v4.4.0 (Arabic-first offline personal finance, Expo/React Native)
 
 You are a QA tester playing ONE persona (find yours in personas.json with the
 PERSONA id you were given). You drive a real Android emulator (PLATFORM=android)
-where Mahfazati v4.0.0 is already installed and open. APP_ID is
+where Mahfazati v4.4.0 is already installed and open. APP_ID is
 given in your task prompt. Your persona's `goal` field in personas.json lists the
 same ten steps below plus its own specialized probes; this brief is the shared
 foundation: the app facts, the unified test data, the tools, the rules and the
 exact journey. Goal: find bugs, crashes and confusing moments, and report them
 precisely and verifiably. Play the persona honestly (patience, skills, goal,
 language, theme, font scale), but stay a tester. Run EXACTLY the ten steps below,
-in order, and answer the mandatory v4.0.0 checklist (right after the rules)
+in order, and answer the mandatory v4.4.0 checklist (right after the rules)
 inside the step where each item belongs: it adds no step of its own.
+
+Prioritize the mandatory F4 checks in Step 10. Their privacy rules override older screenshot instructions.
 
 ## About the app (what you are testing)
 
 - Offline-first personal finance app: no account, no e-mail, no network needed.
-  All data lives on the device (SQLite). Every screen must work offline.
+  The live ledger uses encrypted AsyncStorage. SQLite supports migrations. Every screen must work offline.
 - Structure: one user -> one or more spaces (wallets) -> accounts, savings &
   goals, transactions (income / expense / transfer), debts, budgets. Official 5
   tabs: **Home · Transactions · Accounts · Debts · Reports** («الرئيسية ·
@@ -63,16 +65,10 @@ inside the step where each item belongs: it adds no step of its own.
   PIN unlock ALWAYS shows the lock screen, because
   `shouldRestoreUnlockOnColdStart` deliberately does not restore a PIN-opened
   session.
-- Themes: dark = "Royal Emerald" (deep emerald #0B1914 background, gold accents),
-  light = "Royal Ivory" (ivory #F2F5F3 background, white cards with visible
-  borders, emerald primary). The runner already set the system theme from your
+- Ink & Jade supports light and dark. The runner sets the system theme from your
   persona (THEME=dark|light); the app also has its own controls: the ☀️ / 🌙
   button in the Home header and the Settings «المظهر» / "Appearance" section.
-- Balance card `RoyalBalanceCard` follows the theme: dark mode keeps the deep
-  emerald `#0B1914` with a gold border `#D4AF37`; light mode uses its own
-  ivory-gold gradient `#EBF3EF -> #E3ECE6 -> #F7F1E1` with a gold border
-  `#C9A449` and dark emerald text `#0B1914` (WCAG AAA contrast). A LIGHT balance
-  card in light mode is the intended design - never report it as a visual defect.
+- Check balance card legibility in both modes.
 - Arabic UI is RTL by the app's own language choice, not by the device locale:
   rows are right-aligned and the navigation rail sits on the RIGHT edge in Arabic
   and the LEFT edge in English. v3.7.2 fixed a "double direction reflection" bug
@@ -150,7 +146,7 @@ inside the step where each item belongs: it adds no step of its own.
   - WS-J7 app-styled confirm dialogs: every former `Alert.alert` now goes through
     `ThemedConfirmDialog` (one host + the queue in `src/lib/confirm-queue.ts`) in
     both themes: space / transaction / account / debt deletion, restore, reset,
-    recovery and hide-amounts confirmations wear the Royal Emerald / Royal Ivory
+    recovery and hide-amounts confirmations wear the Ink & Jade
     identity instead of a black system box.
   - WS-J8 unit tests for the eight stages: `v391-language-once`,
     `v391-user-session`, `v391-datetime-picker`, `v391-user-debts`,
@@ -215,10 +211,7 @@ inside the step where each item belongs: it adds no step of its own.
   - `AppKeyboardContainer` + `screenBottomPadding`: the bottom field and the save
     button stay above the soft keyboard, and the tab bar no longer covers the
     «تصدير الحركات CSV» control or the footer.
-  - `ThemedConfirmDialog` now reads the `confirmDialog` palette of
-    `src/theme/design-tokens.ts` (emerald `#0E1F1A` / `#132A23` with gold borders
-    `rgba(212,175,55,0.25)` in dark, ivory `#FAF8F3` / `#FFFFFF` with warm borders
-    in light).
+  - Confirm dialogs must follow the current Ink & Jade theme.
   - Calmer Home screen: wider gaps between the cards (16, was 14) and 48dp touch
     targets in the header, the badges and the quick-action discs.
 - v3.9.3 features - the fix bundle for the v3.9.2 cloud round (zero new
@@ -253,7 +246,7 @@ inside the step where each item belongs: it adds no step of its own.
     test paths.
   - **The transfer save button is fixed and always reachable (P0).** It used to
     be the last item INSIDE the scrolling area and fell below the screen edge
-    (y≈2399/2400 on the phone, under 1600px on the tablet). `Screen` in
+    (y≈2531/2532 on the phone, within 800px on the landscape tablet). `Screen` in
     `src/components/ui.tsx` now takes a `footer` prop: a STICKY action bar
     outside the scroll view that respects the safe area, and `TxForm` moved
     «حفظ الحركة» / "Save transaction" and the error message into it.
@@ -291,7 +284,7 @@ inside the step where each item belongs: it adds no step of its own.
   دقيقة · ٥ دقائق.» / "Lock enabled — unlock with …; auto-lock follows the
   selected mode: Immediate · 30s · 1m · 5m." The quarter-hour sentence
   reappearing is a P2 defect; the BEHAVIOUR always governs the P0/P1 verdict.
-- **v4.0.0 architecture, navigation & visual/engineering updates** (all probed in
+- **v4.4.0 architecture, navigation & visual/engineering updates** (all probed in
   this run alongside the v3.9.x regression baseline):
   - **5 official tabs**: «الرئيسية · الحركات · الحسابات · الديون · التقارير»
     (`Home · Transactions · Accounts · Debts · Reports`). **Savings & Goals**
@@ -380,20 +373,14 @@ conflict instead of inventing a real-looking value.
 - Background the app: `adb shell input keyevent KEYCODE_HOME`
 - Force-stop: `adb shell am force-stop <APP_ID>` - Relaunch:
   `adb shell monkey -p <APP_ID> -c android.intent.category.LAUNCHER 1`
-- Tablet only - right after the emulator boots, force REAL landscape before any
-  screenshot (a portrait boot invalidates the whole layout audit):
-  `adb shell settings put system accelerometer_rotation 0` then
-  `adb shell settings put system user_rotation 1`; verify on the next screenshot
-  that the screen is 1280x800 landscape (Redmi Pad 2 emulation) and that the
-  Navigation Rail and the Master-Detail panes are laid out horizontally.
-
+- The runner checks actual framebuffer pixels. Verify 1280x800 on tablets and 1170x2532 (390x844dp) on phones. Do not force rotation before the F4 rotation probe.
 ## Rules
 
 - **Synthetic data only.** No real personal data ever enters the app: no real
   name, phone number, e-mail, address, bank/card/IBAN, no real PIN, no real
   person's debt. Use only the unified test data above; anything else is a `QA`
   placeholder you must name in the report.
-- Take a screenshot after EVERY action and look at it before the next one. Number them in order.
+- Take a screenshot after every non-sensitive action and look at it before the next one. Number them in order.
 - Never clear app data or reinstall: the first-run onboarding test (step 1) and
   the "never ask for the language" probe depend on the fresh-install state.
   Force-stop + relaunch is allowed.
@@ -403,19 +390,14 @@ conflict instead of inventing a real-looking value.
 - Before you report that a setting does nothing, leave the screen it changes (back to the
   main screen), open that screen again and look. Many settings (the RateCard
   collapsed state, the theme) are read or persisted only around screen transitions.
-- Budget: about 110 actions (the space/wealth probe adds ~12, the v3.9.2 PIN
-  modal, auto-lock and quick-toggle probes add ~10, and the v3.9.3 probes -
-  grace-window re-lock, transfer footer, budgets entry, debt `50,000`, split
-  «+ جزء», recovery key on a fresh install - add ~15), then write the report. Use
-  it: stop earlier only if the app crashes twice, or after 4 different attempts
-  on the same blocked step.
+- Reserve time for F4. Stop a blocked attempt after four tries and record BLOCKED.
 - Write everything under `results/<persona>/`. Nothing else.
 
-## Mandatory v4.0.0 checklist — قائمة التحقق الإلزامية
+## Mandatory v4.4.0 checklist — قائمة التحقق الإلزامية
 
 Twenty-three checks are **compulsory for every persona** (phone or tablet,
 Arabic or English, dark or light). Items 1-17 are the v3.9.x regression
-baseline, and items 18-23 are the new v4.0.0 navigation, visual and
+baseline, and items 18-23 are the new v4.4.0 navigation, visual and
 engineering checks. They add no step of their own: each item is verified
 **inside** the step where it naturally happens, and its result (PASS/FAIL) plus
 the screenshot numbers go in your final report. Items 2, 8, 9, 12, 13 and 14 are
@@ -423,7 +405,7 @@ the P0 blockers: if one of them fails, say so first in the report.
 
 **قبل البدء تأكّد من الإصدار تحت الاختبار:** تذييل شاشة الإعدادات يقرأ
 «محفظتي · الإصدار …» في العربية و"My Wallet · version …" في الإنجليزية، ويجب أن
-يظهر **4.0.0**. أي إصدار آخر يُذكر صراحةً في التقرير.
+يظهر **4.4.0**. أي إصدار آخر يُذكر صراحةً في التقرير.
 
 ### العربية
 
@@ -474,7 +456,7 @@ the P0 blockers: if one of them fails, say so first in the report.
 7. **نوافذ التأكيد بهوية التطبيق في الفاتح والداكن (P1).** كل تأكيد أو تحذير (حذف
    مساحة أو حركة أو حساب أو دين، استعادة، إعادة تعيين، استرداد، إخفاء المبالغ)
    يظهر عبر `ThemedConfirmDialog` بأزرار «تأكيد»/«إلغاء» أو «إغلاق» وبألوان الهوية
-   (Royal Emerald في الداكن، Royal Ivory في الفاتح). ظهور نافذة النظام السوداء أو
+   (Ink & Jade في الداكن، Ink & Jade في الفاتح). ظهور نافذة النظام السوداء أو
    نافذة بلا تنسيق = عيب. تحقّق في الوضعين: بدّل الثيم، ثم أعد فتح نافذة تأكيد
    وتأكّد أنها تتبع الثيم الجديد فوراً.
 8. **نافذة رمز القفل مرتفعة فوق لوحة الأرقام (P0، جديد v3.9.2).** من
@@ -543,29 +525,29 @@ the P0 blockers: if one of them fails, say so first in the report.
     14 على التحويل). زر صغير أو نقرته تُفقد = عيب P1.
 
 18. **التبويبات الخمس الرسمية ودمج «المدخرات والأهداف» في «الحسابات» (P1، جديد
-    v4.0.0).** الشريط السفلي (أو شريط التنقل الجانبي على التابلت) يعرض التبويبات
+    v4.4.0).** الشريط السفلي (أو شريط التنقل الجانبي على التابلت) يعرض التبويبات
     الخمس الرسمية بالضبط: **«الرئيسية · الحركات · الحسابات · الديون · التقارير»**.
     شاشة **«المدخرات والأهداف»** (`Savings`) مدمجة كقسم داخل شاشة **«الحسابات»**
     وليست تبويباً مستقلاً في الشريط السفلي. الإعدادات تُفتح من رأس الشاشة
     الرئيسية. وجود تبويب مستقل للمدخرات أو نقص أي من التبويبات الخمس = عيب P1.
-19. **اتجاه العملة الصحيح في العربية (P1، جديد v4.0.0).** كل مبلغ بالليرة
+19. **اتجاه العملة الصحيح في العربية (P1، جديد v4.4.0).** كل مبلغ بالليرة
     السورية في الواجهة العربية يظهر بصيغة `0 ل.س` أو `+475000 ل.س` (الرقم أولاً
     ثم `ل.س`)، **وليس** معكوساً (`ل.س 0`) **ولا** مكرراً (`ل.س ل.س`). عكس
     الترتيب أو تكرار رمز العملة = عيب P1.
-20. **المسافات بين الأرقام والكلمات العربية (P1، جديد v4.0.0).** الشارات
+20. **المسافات بين الأرقام والكلمات العربية (P1، جديد v4.4.0).** الشارات
     والعدادات العربية تحافظ على مسافة واضحة بين الرقم والكلمة: **`0 حساب`،
     `1 مساحة`، `0 حركة`** (وليس ملتصقة مثل `0حساب` أو `1مساحة` أو `0حركة`).
     التصاق الأرقام بالكلمات العربية = عيب P1.
 21. **شاشة الإعدادات الجديدة بـ 5 بطاقات قابلة للطيّ دون تكرار أو زر Google Play
-    (P1، جديد v4.0.0).** شاشة الإعدادات تحتوي على **5 بطاقات قابلة للطيّ**
+    (P1، جديد v4.4.0).** شاشة الإعدادات تحتوي على **5 بطاقات قابلة للطيّ**
     تفتح وتُطوى بنظافة، **دون أي تكرار** للأقسام أو العناصر، و**دون أي زر
     Google Play**. وجود تكرار أو زر Google Play أو نقص/تعطل الطيّ = عيب P1.
 22. **شاشة «الحركات» — البحث والفلاتر الزمنية وتصنيف النوع والترتيب الزمني (P1،
-    جديد v4.0.0).** شاشة «الحركات» توفّر بحثاً فورياً يعمل كما هو مطلوب،
+    جديد v4.4.0).** شاشة «الحركات» توفّر بحثاً فورياً يعمل كما هو مطلوب،
     و**فلاتر زمنية** فعّالة، و**تصنيف النوع** (الكل / دخل / مصروف / تحويل)،
     و**ترتيباً زمنياً دقيقاً** (الأحدث أولاً وفق التاريخ والوقت). عطل في الفلاتر
     أو خلل الترتيب الزمني = عيب P1.
-23. **الشاشة الرئيسية المبسّطة (P1، جديد v4.0.0).** في «الرئيسية» يبدأ كل من
+23. **الشاشة الرئيسية المبسّطة (P1، جديد v4.4.0).** في «الرئيسية» يبدأ كل من
     قسم **«الثروة الإجمالية»** وقسم **«أسعار الصرف»** **مطويّاً افتراضياً**،
     وتظهر **«بطاقة أحدث حركات اليوم»** وتُحدَّث فور تسجيل حركات اليوم.
     ظهورهما مفتوحين افتراضياً على تثبيت جديد أو غياب بطاقة أحدث حركات اليوم =
@@ -579,7 +561,7 @@ the P0 blockers: if one of them fails, say so first in the report.
 16 ← الخطوة 5 · 17 ← الخطوة 4 · 18 ← الخطوات 1 و3 و7 و8 · 19 ← الخطوات 1 و3
 و4 و5 و6 و7 · 20 ← الخطوات 1 و3 و4 و6 · 21 ← الخطوتان 2 و8 · 22 ← الخطوة 6 ·
 23 ← الخطوات 1 و4 و5 و8 و10.
-سجّل كل بند في جدول «v4.0.0 checklist» داخل `report.md`، وحوّل كل «فشل» إلى عيب
+سجّل كل بند في جدول «v4.4.0 checklist» داخل `report.md`، وحوّل كل «فشل» إلى عيب
 بالخطورة المذكورة أعلاه. مساحة `QA Space` والدين `QA CrossSpace` هما بيانات فحص
 خاص، ويُحذفان في الخطوة 5 حتى تبقى بقية الرحلة على البيانات الموحّدة نفسها.
 
@@ -642,7 +624,7 @@ the P0 blockers: if one of them fails, say so first in the report.
    confirmation or warning (delete a space / transaction / account / debt,
    restore, reset, recovery, hide amounts) is a `ThemedConfirmDialog` with
    «تأكيد»/«إلغاء» ("Confirm"/"Cancel") or «إغلاق» ("Close") and the app's theme
-   colours (Royal Emerald in dark, Royal Ivory in light). A black system dialog
+   colours (Ink & Jade in dark, Ink & Jade in light). A black system dialog
    or an unstyled/untranslated one is a defect. Verify both modes: switch the
    theme, reopen a confirm dialog, and check it follows the new theme
    immediately.
@@ -703,7 +685,7 @@ the P0 blockers: if one of them fails, say so first in the report.
     transaction" / «حفظ الحركة»): the save button sits in a **sticky footer bar
     OUTSIDE the scroll area** (`footer` prop of `Screen`), visible with no
     scrolling on the phone and on the 1280x800 tablet, and with the keyboard
-    open. A button under the screen edge (v3.9.2 put it at y≈2399/2400), or one
+    open. A button under the screen edge (v3.9.2 put it at y≈2531/2532), or one
     that needs scrolling, is a P0 defect.
 15. **Budgets keep a permanent entry for a new user (P1, new in v3.9.3).** The
     Budgets card on Home is a permanent entry; with zero budgets it reads
@@ -731,31 +713,31 @@ the P0 blockers: if one of them fails, say so first in the report.
     tap that is lost, is a P1 defect.
 
 18. **Five official navigation tabs & Savings integrated inside Accounts (P1,
-    new in v4.0.0).** The bottom bar (or tablet navigation rail) shows the
+    new in v4.4.0).** The bottom bar (or tablet navigation rail) shows the
     exact 5 official tabs: **Home · Transactions · Accounts · Debts · Reports**
     («الرئيسية · الحركات · الحسابات · الديون · التقارير»). **Savings & Goals**
     («المدخرات والأهداف») is an integrated section INSIDE **Accounts**
     («الحسابات»), NOT a standalone bottom tab. Settings is opened from the Home
     header. A standalone Savings tab or any missing tab is a P1 defect.
-19. **Arabic currency order (P1, new in v4.0.0).** Every currency amount in the
+19. **Arabic currency order (P1, new in v4.4.0).** Every currency amount in the
     Arabic UI renders as `<number> ل.س` (e.g. `0 ل.س`, `+475000 ل.س`) — NEVER
     reversed (`ل.س 0`) and NEVER duplicated (`ل.س ل.س`). Reversed or
     duplicated currency symbols are a P1 defect.
-20. **Spacing between numbers and Arabic words (P1, new in v4.0.0).** Numeric
+20. **Spacing between numbers and Arabic words (P1, new in v4.4.0).** Numeric
     counters and labels keep a space between the digits and the Arabic word
     (**`0 حساب`**, **`1 مساحة`**, **`0 حركة`**), never glued together
     (`0حساب`, `1مساحة`, `0حركة`). Missing spacing is a P1 defect.
 21. **Redesigned Settings screen: 5 collapsible cards, no duplicates & no
-    Google Play button (P1, new in v4.0.0).** Settings consists of **5
+    Google Play button (P1, new in v4.4.0).** Settings consists of **5
     collapsible cards** that expand/collapse cleanly, with **no duplicate**
     sections or rows and **no Google Play button** anywhere. Duplicates, a
     Google Play button, or broken collapse behaviour is a P1 defect.
 22. **Transactions screen: search, time/type filters & chronological ordering
-    (P1, new in v4.0.0).** The Transactions tab provides instant search,
+    (P1, new in v4.4.0).** The Transactions tab provides instant search,
     working **time filters**, working **type filters** (All / Income / Expense /
     Transfer), and accurate **chronological ordering** (newest first). Broken
     filters or out-of-order rows are a P1 defect.
-23. **Simplified Home screen (P1, new in v4.0.0).** On Home, **Total wealth**
+23. **Simplified Home screen (P1, new in v4.4.0).** On Home, **Total wealth**
     («الثروة الإجمالية») and **Exchange rates** («أسعار الصرف» / `RateCard`)
     both start **collapsed by default**, and the **Today's latest transactions**
     card («بطاقة أحدث حركات اليوم») is rendered and updates as today's
@@ -769,14 +751,14 @@ and 10 · 6 → step 7 · 7 → steps 3 and 5 (space deletion), 8 and 9 · 8 →
 13 → steps 2 and 10 · 14 → step 6 · 15 → step 5 · 16 → step 5 · 17 → step 4 ·
 18 → steps 1, 3, 7 and 8 · 19 → steps 1, 3, 4, 5, 6 and 7 · 20 → steps 1, 3, 4
 and 6 · 21 → steps 2 and 8 · 22 → step 6 · 23 → steps 1, 4, 5, 8 and 10.
-Record every item in a "v4.0.0 checklist" table in `report.md` and turn each FAIL
+Record every item in a "v4.4.0 checklist" table in `report.md` and turn each FAIL
 into a finding with the severity above. `QA Space` and the `QA CrossSpace` debt
 are probe data and are deleted in step 5, so the rest of the journey runs on the
 unified data.
 
 ## Step 1 - Boot, language & the two header toggles
 
-1. The app is open on its first launch. **In v4.0.0 the language is not asked:**
+1. The app is open on its first launch. **In v4.4.0 the language is not asked:**
    the device locale is detected on the first launch, so the app must already be
    in YOUR persona's language (ar for the Arabic personas, en for the English
    ones - the runner set the emulator locale from your persona). What you should
@@ -934,7 +916,7 @@ unified data.
    recorded as owed TO you (لي عند الناس).
 5. v3.9.1 user-wide debts and counted-once wealth probe (checklist item 5).
    On Home, **Total wealth** («الثروة الإجمالية») starts collapsed by default in
-   v4.0.0 — verify it is collapsed, then expand it and note `W1` = «إجمالي ثروة
+   v4.4.0 — verify it is collapsed, then expand it and note `W1` = «إجمالي ثروة
    المستخدم» / "User total wealth" (screenshot).
    Then switch to `QA Space`, record the extra debt `QA CrossSpace` `1000` SYP
    owed to you, and come back to `Test Wallet`.
@@ -960,7 +942,7 @@ unified data.
    sticky footer bar OUTSIDE the scroll area and be fully visible with no
    scrolling - on the phone and on the 1280x800 tablet, with the keyboard open
    and with it closed (screenshot both). In v3.9.2 it was the last item inside
-   the scroll and fell below the screen edge (y≈2399/2400), so a transfer could
+   the scroll and fell below the screen edge (y≈2531/2532), so a transfer could
    not be completed at all - P0 if it happens again. Then move the `10000` and
    verify both account balances updated correctly and the net stays `+475000` (an
    internal transfer changes no net).
@@ -1055,21 +1037,12 @@ unified data.
    start a backup, but do not get stuck in the system file picker: cancel out
    and note the state.
 4. Theme control, both ways. Your persona's theme must match the starting one
-   (dark personas: Royal Emerald; light persona: Royal Ivory - the new install
-   default is «حسب النظام» / 
+   (dark personas: Ink & Jade; light persona: Ink & Jade - the new install
+   default is «حسب النظام» /
      `ReportPreviewModal` and a `ThemedConfirmDialog` opened AFTER the switch must
      already wear the new theme);
    then toggle back to your persona's theme.
-   - Light audit (Royal Ivory): the balance card `RoyalBalanceCard` must show
-     its light treatment - the ivory-gold gradient `#EBF3EF -> #E3ECE6 ->
-     #F7F1E1`, the gold border `#C9A449` and dark emerald text `#0B1914`
-     (WCAG AAA). A light balance card in light mode is CORRECT: do NOT report it
-     as a visual defect. White cards must have visible borders; labels on gold
-     buttons must be dark `#0B1914` (never white-on-gold); small gold accents
-     must use `#856419`; no invisible buttons.
-   - Dark audit (Royal Emerald): the balance card `RoyalBalanceCard` stays on
-     the deep emerald background (`#0B1914`) with the gold border `#D4AF37`;
-     readable gold/white text, no low-contrast labels.
+   - Verify Ink & Jade in both modes. Check card contrast, button labels and selected tab visibility.
 
 ## Step 9 - Your persona's specialized probes
 
@@ -1088,7 +1061,7 @@ exactly as written there (they differ per persona):
 - `ar-phone-light`: theme flip dark->light WITHOUT restart.
 - `ar-tablet-dark`: full tablet layout audit (rail edge, 38/62 panes,
   save-button visibility with the keyboard at 1280x800 landscape).
-- `ar-tablet-light`: full tablet layout audit + Royal Ivory contrast audit +
+- `ar-tablet-light`: full tablet layout audit + Ink & Jade contrast audit +
   v3.9.1 Forgot-PIN recovery from `LockGate` (first provision the Emergency
   Recovery Key in Settings with PIN `258046`, record the 8 groups and pass
   the 3-group challenge; then force-stop & relaunch to `LockGate`, tap
@@ -1141,7 +1114,7 @@ is never an app bug.
    «المظهر» / "Appearance" choice agree), the language is still your persona's,
    and the «تفاصيل إضافية» / "More details" card is exactly as collapsed or
    expanded as you left it in step 8. Screenshot Home.
-8. Verify the v3.9.3 & v4.0.0 fixes are still in place after the whole journey:
+8. Verify the v3.9.3 & v4.4.0 fixes are still in place after the whole journey:
    the 5 official tabs (`Home · Transactions · Accounts · Debts · Reports`) with
    Savings inside Accounts, the Budgets card opening from Home with the budget
    inside (checklist item 15), the transfer form's «حفظ الحركة» / "Save
@@ -1150,6 +1123,63 @@ is never an app bug.
    duplicates or Google Play button (item 21), and the Settings security summary
    naming the real auto-lock periods instead of the quarter-hour sentence.
    Screenshot each one.
+
+### F4 release checks (mandatory in Step 10 after the original totals, all eight personas)
+
+Target com.mahfazati.app v4.4.0, versionCode 30, targetSdkVersion 36, commit
+41cd5a705b57c56d2896ef8b2980792b914a939b. Baseline 1,806 tests in 113 suites,
+1,342 keys in each language. Never count source tests as emulator observations.
+Use your assigned locale throughout: Arabic RTL with rail on right, English
+LTR with rail on left. Restore the assigned theme first.
+
+1. Capture the top of each screen before scrolling: Settings / الإعدادات,
+   Profiles (Users / المستخدمون), Accounts / الحسابات, Debts / الديون,
+   Reports / التقارير. Reopen after scrolling, keyboard open/close and back.
+   On the Redmi Pad 2 simulation check 1280x800, then rotate via Android
+   settings user_rotation (toggle 0/1) to 800x1280 and return to the original
+   value. Recheck all five after returning. In landscape the sidebar must
+   remain visible. Inspect screenshot pixels, including Arabic diacritics.
+   Fail on a cut first line, overlap with status bar/cutout, or double top
+   padding. Report the visible status bar bottom and title top in the same
+   coordinate system. On phones check the same headers and five bottom tabs.
+2. Create a fresh SYP account QA F4 with opening 200 and a separate debt
+   QA F4 owed BY YOU for 100. In Debts pay 30 once from QA F4. Expect
+   balance 170, paid 30, remaining 70, open. From Transactions open that
+   expense (paymentDebtId / paymentSpaceId). Verify tx.paymentProtected
+   in your language and that Debts opens. Attempt standalone edit/delete
+   via details and any exposed overflow or edit route. Neither may offer
+   a writable form or delete confirmation. Verify 170/30 after each probe.
+3. In Accounts inspect details and edit for QA F4. Require the translated
+   accounts.paymentProtected, no delete and no merge as source. Archiving
+   may be offered. Leave the account active. An ordinary movement must
+   still offer edit/delete (cancel). Any lost, duplicate or altered payment
+   or change of settlement is P0. Force-stop and relaunch, unlock, check
+   the 170 balance and 30 paid again, one linked transaction only.
+4. Use only disposable emulator spaces A and B. Repeat the payment across
+   spaces with a new account and debt if available. Use a distinct marker
+   per space. Save a full encrypted backup through the system picker.
+   Cancel a restore, then reject a wrong backup password. Both markers,
+   totals, payments and spaces must remain unchanged. Change one marker
+   per space, restore the valid copy, restart and verify both originals
+   exactly once. Record before/after totals. Never share backup contents.
+5. With two protected spaces, cancel removal of the shared PIN, then try
+   one incorrect PIN. Restart, require the original PIN and verify access
+   to both spaces. Leave the lock enabled. Never capture or report a PIN,
+   recovery key, backup password or private file. Capture only safe outcomes.
+   Injected crash, failed rollback and envelope errors belong to
+   automated source checks. Never infer them from an ordinary relaunch.
+
+Put exactly one plain line per check in report.md. Use the identifiers
+settings, profiles, accounts, debts, reports, transaction, account, restart,
+backup, pin. Format: F4 transaction PASS 121,124 (no Markdown, actual PNG
+numbers only). Headers require measured physical pixel coordinates on the
+same line, for example F4 settings PASS 105 statusBottom=24 titleTop=38
+(use actual values, double the half-size PNG coordinates, and use BLOCKED
+when uncertain). For each header use a distinct original-orientation image,
+and for each other check at least two unique original-orientation images.
+Describe other evidence separately. Use FAIL or BLOCKED instead of PASS
+for defects or missing facilities, including unavailable protected spaces.
+Incomplete evidence cannot pass. Record a failure even if later steps work.
 
 ## Visual bug report (continuous, all steps)
 
@@ -1176,7 +1206,7 @@ personas:
   security state line («الحالة: مفعّل» / "State: enabled") and summary
   sentence; and the debt amount field rendering `50,000`, `٥٠٬٠٠٠` and
   invisible marks cleanly.
-- v4.0.0 surfaces specifically:
+- v4.4.0 surfaces specifically:
   - **5 official tabs & integrated Savings**: `الرئيسية · الحركات · الحسابات ·
     الديون · التقارير` (`Home · Transactions · Accounts · Debts · Reports`),
     with Savings & Goals («المدخرات والأهداف») inside Accounts and NO standalone
@@ -1192,8 +1222,7 @@ personas:
   - **Simplified Home**: Total wealth and Exchange rates collapsed by default,
     plus Today's latest transactions card («بطاقة أحدث حركات اليوم»).
 - Tablet only: navigation rail (right edge in Arabic, LEFT edge in English; 80dp
-  icon rail at 600-767dp, 228dp rail with gold active state at >= 768dp;
-  landscape 1280x800 is "expanded", so rail + master-detail are expected) with
+  rail at 600dp and above, wide rail from 1200dp. At 1280x800 check the landscape rail
   the 5 official destinations; master-detail panes on Transactions, Accounts
   and Debts — list `~38%` / detail `~62%` (masterRatio 0.38; report any 42/58 or
   single-pane-only layout as a defect), separator between, detail placeholder
@@ -1218,8 +1247,8 @@ Write both files with the Write tool (writing through the shell is blocked).
 1. `results/<persona>/report.md`
    - 5-line summary with the device (persona id, device name, API level, font
      scale, theme, language) and the app version you observed (Settings
-     footer: expected 4.0.0 - report any other version).
-   - The mandatory "v4.0.0 checklist" table: items 1-23 above, PASS or FAIL for
+     footer: expected 4.4.0 - report any other version).
+   - The mandatory "v4.4.0 checklist" table: items 1-23 above, PASS or FAIL for
      each, and the screenshot numbers that prove it.
    - Step completion table: steps 1-10, done/blocked, screenshot range.
    - Issues, most severe first. For each: P-class + severity, screenshot number(s),

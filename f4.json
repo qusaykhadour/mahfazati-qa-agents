@@ -1,0 +1,37 @@
+{
+  "repo": "qusaykhadour/mahfazati",
+  "tag": "v4.4.0",
+  "commit": "41cd5a705b57c56d2896ef8b2980792b914a939b",
+  "package": "com.mahfazati.app",
+  "versionCode": 30,
+  "targetSdkVersion": 36,
+  "tests": 1806,
+  "suites": 113,
+  "i18n": 1342,
+  "artifact": "mahfazati-qa-x86_64-apk",
+  "apk": "mahfazati-qa-x86_64.apk",
+  "devices": {
+    "pixel_7": {
+      "width": 1170,
+      "height": 2532,
+      "dpi": 480
+    },
+    "pixel_tablet": {
+      "width": 1280,
+      "height": 800,
+      "dpi": 160
+    }
+  },
+  "checks": [
+    "settings",
+    "profiles",
+    "accounts",
+    "debts",
+    "reports",
+    "transaction",
+    "account",
+    "restart",
+    "backup",
+    "pin"
+  ]
+}

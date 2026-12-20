@@ -10,6 +10,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 PERSONAS = json.loads((ROOT / "personas.json").read_text(encoding="utf-8"))
+FIXTURE = ROOT / "tests/fixtures/platforms"
+SAMPLES = json.loads((FIXTURE / "personas.json").read_text(encoding="utf-8"))
 WORKFLOW = (ROOT / ".github/workflows/agent-testers.yml").read_text(encoding="utf-8")
 # Values `xcrun simctl ui <udid> content_size` accepts
 IOS_TEXT_SIZES = {"extra-small", "small", "medium", "large", "extra-large", "extra-extra-large",
@@ -59,19 +61,19 @@ class Matrix(unittest.TestCase):
         self.assertIn("Unknown personas: ['nobody']", out.stderr)
 
     def test_persona_of_the_other_platform_stops_the_run(self):
-        ios_one = next(p["id"] for p in PERSONAS if p["platform"] == "ios")
-        out = matrix("android", ios_one)
+        ios_one = next(p["id"] for p in SAMPLES if p["platform"] == "ios")
+        out = matrix("android", ios_one, cwd=FIXTURE)
         self.assertNotEqual(out.returncode, 0)
         self.assertIn(ios_one, out.stderr)
 
     def test_accessibility_settings_default_to_off(self):
         ids = {"android": [], "ios": [], "web": []}
-        for p in PERSONAS:
+        for p in SAMPLES:
             d = p["device"]
             if not d.get("increase_contrast") and not d.get("reduce_motion") and not d.get("color_filter") and not d.get("network"):
                 ids[p["platform"]].append(p["id"])
         for platform in ("android", "ios", "web"):
-            for row in rows(platform, ids[platform][0]):
+            for row in rows(platform, ids[platform][0], cwd=FIXTURE):
                 self.assertEqual(row["increase_contrast"], "false")
                 self.assertEqual(row["color_filter"], "")
                 if platform == "android":
@@ -81,12 +83,12 @@ class Matrix(unittest.TestCase):
 
     def test_accessibility_settings_reach_the_row(self):
         saw_color_filter = False
-        for p in PERSONAS:
+        for p in SAMPLES:
             d = p["device"]
             if not (d.get("increase_contrast") or d.get("reduce_motion") or d.get("color_filter")):
                 continue
             with self.subTest(p["id"]):
-                row = rows(p["platform"], p["id"])[0]
+                row = rows(p["platform"], p["id"], cwd=FIXTURE)[0]
                 self.assertEqual(row["increase_contrast"], "true" if d.get("increase_contrast") else "false")
                 self.assertEqual(row["color_filter"], d.get("color_filter", ""))
                 if p["platform"] in ("ios", "web"):
@@ -139,10 +141,10 @@ class Matrix(unittest.TestCase):
         self.assertLess(web.index("reduced_motion="), web.index("new_page()"))
 
     def test_network_reaches_the_row_and_rejects_bad_values(self):
-        with_net = [p for p in PERSONAS if p["device"].get("network")]
+        with_net = [p for p in SAMPLES if p["device"].get("network")]
         self.assertTrue(with_net, "expected at least one persona with network")
         for p in with_net:
-            row = rows(p["platform"], p["id"])[0]
+            row = rows(p["platform"], p["id"], cwd=FIXTURE)[0]
             self.assertEqual(row["network"], p["device"]["network"])
 
         with tempfile.TemporaryDirectory() as tmp:

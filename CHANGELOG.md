@@ -2,7 +2,12 @@
 
 ## Unreleased
 
-- **The lab follows Mahfazati v3.9.3**: the brief targets `v3.9.3` (versionCode 18) and its six fixes are compulsory checks 12-17 - the emergency recovery key on a fresh install, the immediate auto-lock when you leave inside the 4-second grace window, the transfer's sticky save footer, the budgets entry for a new user, a debt of `50,000` with separators and invisible direction marks, and the `+ Part` button of a split transaction. The stale "auto-lock after 15 minutes idle" copy is now something to verify, not to excuse ([AGENT_BRIEF.md](AGENT_BRIEF.md)).
+- **Mahfazati F4 v4.4.0 (versionCode 30)** checks the pinned QA artifact and Android target SDK 36. Eight phone/tablet runs cover Arabic and English in both themes. Reports require measured header positions and evidence for linked debt payments, relaunch, two-space restore and shared PIN guards. The pinned app suite passed 1,806 tests in 113 suites with 1,342 keys per locale.
+- **Local lab verification** passed 313 tests with three optional browser checks skipped. Shell syntax, ShellCheck and Python compilation passed. Cloud results are pending.
+
+## Earlier lab changes
+
+- **Mahfazati v3.9.3 regression coverage**: the previous brief targeted `v3.9.3` (versionCode 18) and its six fixes are compulsory checks 12-17 - the emergency recovery key on a fresh install, the immediate auto-lock when you leave inside the 4-second grace window, the transfer's sticky save footer, the budgets entry for a new user, a debt of `50,000` with separators and invisible direction marks, and the `+ Part` button of a split transaction. The stale "auto-lock after 15 minutes idle" copy is now something to verify, not to excuse ([AGENT_BRIEF.md](AGENT_BRIEF.md)).
 - **429 Too Many Requests is retried, with jitter**: the smart retry of [scripts/android/run_agent.sh](scripts/android/run_agent.sh) covers the free tier's rate limit as well as `503 overloaded_error`, waits 30/60/120 s (capped at 300 s) plus a random 0-15 s (`AGENT_RETRY_JITTER`), and still never retries once the agent has touched the app.
 - **Default model: `google/gemma-4-26b-a4b-it:free`**: the previous default, `nvidia/nemotron-3.5-super-vl:free`, failed at run time although the OpenRouter catalog still lists it with image input and tool calling, so the workflow points at a free vision model that supports tools, and the Android matrix keeps `max-parallel: 3` ([.github/workflows/agent-testers.yml](.github/workflows/agent-testers.yml)).
 
